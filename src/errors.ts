@@ -1,4 +1,4 @@
-import { StrKey, type xdr } from "@stellar/stellar-sdk";
+import { scValToNative, StrKey, type xdr } from "@stellar/stellar-sdk";
 
 /** Error codes of the built-in Stellar Asset Contract (soroban-env-host `ContractError`). */
 const SAC_ERRORS: Record<number, string> = {
@@ -12,6 +12,8 @@ export interface RaisedError {
   contractId: string;
   code: number;
   message?: string;
+  /** The contract is only reporting that a call it made failed; it did not raise this. */
+  relayed?: boolean;
 }
 
 export interface ErrorContext {
@@ -21,7 +23,10 @@ export interface ErrorContext {
   contractErrors: Record<number, string>;
 }
 
-/** Contract errors in the order they were emitted: the first is where it started. */
+/** How the host words a caller's record of a callee's failure. */
+const RELAYS = ["contract call failed", "contract try_call failed", "escalating error to VM trap"];
+
+/** Contract errors in the order they were emitted. */
 export function raisedErrors(events: xdr.DiagnosticEvent[]): RaisedError[] {
   const found: RaisedError[] = [];
   for (const { event } of events) {
@@ -29,24 +34,36 @@ export function raisedErrors(events: xdr.DiagnosticEvent[]): RaisedError[] {
     const [first, second] = event.body.v0.topics;
     if (first?.type !== "scvSymbol" || String(first.sym) !== "error") continue;
     if (second?.type !== "scvError" || second.error.type !== "sceContract") continue;
-    const { data } = event.body.v0;
+    const data = scValToNative(event.body.v0.data) as unknown;
+    const text = String(Array.isArray(data) ? data[0] : data);
+    const relayed = RELAYS.some((prefix) => text.startsWith(prefix));
     found.push({
       contractId: StrKey.encodeContract(event.contractId.value),
       code: second.error.contractCode,
-      ...(data.type === "scvString" && { message: String(data.str) }),
+      // Only a contract's own words are worth repeating, not the host's bookkeeping.
+      ...(typeof data === "string" && !text.startsWith("escalating ") && { message: data }),
+      ...(relayed && { relayed }),
     });
   }
   return found;
 }
 
 /**
- * The asset contract's error code, if the invocation failed because the asset
- * contract refused: it raised the first error and that error is what came out.
+ * Who raised the error the invocation failed with: the last contract to raise
+ * that code itself. An earlier error with the same or another code may have been
+ * caught (`try_`), and callers that merely pass a failure on are skipped.
+ * Undefined when the call failed for a reason no contract raised (a trap, say).
  */
+export function originOf(raw: string, errors: RaisedError[]): RaisedError | undefined {
+  const code = /^HostError: Error\(Contract, #(\d+)\)/.exec(raw)?.[1];
+  if (code === undefined) return undefined;
+  return errors.findLast((e) => !e.relayed && e.code === Number(code));
+}
+
+/** The asset contract's error code, if the asset contract's refusal is what failed the invocation. */
 export function assetRefusal(raw: string, errors: RaisedError[], assetContract: string): number | undefined {
-  const origin = errors[0];
-  if (origin?.contractId !== assetContract) return undefined;
-  return raw.startsWith(`HostError: Error(Contract, #${origin.code})`) ? origin.code : undefined;
+  const origin = originOf(raw, errors);
+  return origin?.contractId === assetContract ? origin.code : undefined;
 }
 
 /** What the host's own errors (those no contract raised) usually mean. */
@@ -70,10 +87,10 @@ function hostError(raw: string): string {
 /**
  * Turns a failed invocation into one line. Error codes are per contract (#11
  * means different things to different contracts), so the name is looked up
- * using the contract that raised it first.
+ * using the contract that raised it.
  */
 export function decodeError(raw: string, errors: RaisedError[], context: ErrorContext): string {
-  const origin = errors[0];
+  const origin = originOf(raw, errors);
   if (!origin) return hostError(raw);
   const { contractId, code, message } = origin;
   const detail = message === undefined ? "" : `: ${message}`;

@@ -13,8 +13,9 @@ test("refuses the mainnet passphrase", async () => {
 test("names an error after the contract that raised it", () => {
   const context = { assetContract: "CASSET", contract: "CTEST", contractErrors: { 11: "MyError" } };
   const raised = (contractId: string) => [{ contractId, code: 11 }];
-  assert.equal(decodeError("x", raised("CASSET"), context), "asset contract BalanceDeauthorizedError (#11)");
-  assert.equal(decodeError("x", raised("CTEST"), context), "contract under test MyError (#11)");
+  const raw = "HostError: Error(Contract, #11)\n";
+  assert.equal(decodeError(raw, raised("CASSET"), context), "asset contract BalanceDeauthorizedError (#11)");
+  assert.equal(decodeError(raw, raised("CTEST"), context), "contract under test MyError (#11)");
   assert.equal(
     decodeError("HostError: Error(WasmVm, InvalidAction)\n\nEvent log (newest first):\n ...", [], context),
     "the contract trapped (panic, failed unwrap or assertion): Error(WasmVm, InvalidAction)",
@@ -27,6 +28,25 @@ test("tells an asset contract refusal from a contract that failed on its own", (
   assert.equal(assetRefusal("HostError: Error(Contract, #11)\n", errors, "CASSET"), 11);
   assert.equal(assetRefusal("HostError: Error(WasmVm, InvalidAction)", errors, "CASSET"), undefined);
   assert.equal(assetRefusal("HostError: Error(Contract, #11)", errors, "COTHER"), undefined);
+});
+
+test("a caught asset error is not blamed for the contract's own error of the same number", () => {
+  const context = { assetContract: "CASSET", contract: "CTEST", contractErrors: { 11: "NeedsReview" } };
+  const raw = "HostError: Error(Contract, #11)\n";
+  // try_transfer: the asset raises, the caller records it, then fails on its own.
+  const spoof = [
+    { contractId: "CASSET", code: 11 },
+    { contractId: "CTEST", code: 11, relayed: true },
+    { contractId: "CTEST", code: 11 },
+  ];
+  assert.equal(assetRefusal(raw, spoof, "CASSET"), undefined);
+  assert.equal(decodeError(raw, spoof, context), "contract under test NeedsReview (#11)");
+  // Plain transfer: the caller only passes the asset's error on.
+  const propagated = spoof.slice(0, 2);
+  assert.equal(assetRefusal(raw, propagated, "CASSET"), 11);
+  assert.match(decodeError(raw, propagated, context), /^asset contract BalanceDeauthorizedError/);
+  // A trap after a caught refusal is a trap.
+  assert.match(decodeError("HostError: Error(WasmVm, InvalidAction)", spoof, context), /contract trapped/);
 });
 
 test("parses CODE:ISSUER and explains flags", () => {

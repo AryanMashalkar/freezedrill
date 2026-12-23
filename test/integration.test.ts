@@ -92,6 +92,19 @@ test("a payment routed through the contract is harm, whatever its size", async (
   }
 });
 
+test("a contract's own Error(#11) after try_transfer is not blamed on the asset", async () => {
+  for (const call of ["settle", "settle_panic"]) {
+    const spoof = fixture([], [{ name: "settle", call, signer: "alice" }]);
+    spoof.setup = [{ call: "deposit", signer: "payer", args: ["@payer", { amount: "10" }] }];
+    spoof.steps[0]!.args = ["@alice"];
+    const report = await drill(spoof, { network: "local" });
+    const held = report.cells.find((c) => c.target === "contract" && c.control === "freeze")!;
+    assert.equal(held.steps[0]!.error, "contract under test NeedsReview (#11)", call);
+    assert.equal(held.steps[0]!.assetError, undefined);
+    assert.equal(held.verdict, "FUNDS_STUCK");
+  }
+});
+
 test("batch-payout: one frozen recipient strands everyone else's money", async () => {
   const report = await drill(await scenario("batch-payout"), { network: "local" });
   assert.deepEqual(verdicts(report.cells), {
