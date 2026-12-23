@@ -49,6 +49,24 @@ export function assetRefusal(raw: string, errors: RaisedError[], assetContract: 
   return raw.startsWith(`HostError: Error(Contract, #${origin.code})`) ? origin.code : undefined;
 }
 
+/** What the host's own errors (those no contract raised) usually mean. */
+const HOST_ERRORS: Record<string, string> = {
+  WasmVm: "the contract trapped (panic, failed unwrap or assertion)",
+  Budget: "the call exceeds the network's resource limits",
+  Storage: "the contract read or wrote a storage entry it could not access",
+  Auth: "a required authorization is missing",
+  Value: "a value had the wrong type or was out of range",
+  Context: "the host refused the call (for example reentrancy or a missing function)",
+};
+
+/** `HostError: Error(Type, Code)` plus pages of event log, as one readable line. */
+function hostError(raw: string): string {
+  const first = raw.split("\n")[0]!.slice(0, 200);
+  const match = /^HostError: (Error\((\w+), [#\w]+\))/.exec(first);
+  const meaning = match && Object.hasOwn(HOST_ERRORS, match[2]!) ? HOST_ERRORS[match[2]!] : undefined;
+  return meaning ? `${meaning}: ${match![1]}` : first;
+}
+
 /**
  * Turns a failed invocation into one line. Error codes are per contract (#11
  * means different things to different contracts), so the name is looked up
@@ -56,7 +74,7 @@ export function assetRefusal(raw: string, errors: RaisedError[], assetContract: 
  */
 export function decodeError(raw: string, errors: RaisedError[], context: ErrorContext): string {
   const origin = errors[0];
-  if (!origin) return raw.split("\n")[0]!.slice(0, 200);
+  if (!origin) return hostError(raw);
   const { contractId, code, message } = origin;
   const detail = message === undefined ? "" : `: ${message}`;
   if (contractId === context.assetContract) {

@@ -78,7 +78,8 @@ export class World {
         Operation.createAccount({ destination: source, startingBalance: "50" }),
         Operation.changeTrust({ asset, source }),
       );
-      const amount = scenario.mint[name];
+      // hasOwn: a party may be called "constructor".
+      const amount = Object.hasOwn(scenario.mint, name) ? scenario.mint[name] : undefined;
       if (amount) operations.push(Operation.payment({ destination: source, asset, amount }));
     }
     await chain.classic([issuer, ...parties.values()], operations);

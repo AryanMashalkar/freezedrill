@@ -86,7 +86,8 @@ export class Chain {
     let last = "";
     for (let attempt = 0; attempt < 6; attempt++) {
       try {
-        const response = await fetch(`${this.config.friendbotUrl}?addr=${address}`);
+        const url = `${this.config.friendbotUrl}?addr=${address}`;
+        const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
         if (response.ok) return;
         last = `HTTP ${response.status} ${(await response.text()).slice(0, 200)}`;
       } catch (error) {

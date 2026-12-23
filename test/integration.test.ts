@@ -51,6 +51,14 @@ test("--at narrows to one point", async () => {
   assert.equal(alice.balances.bob, toStroops("30"));
 });
 
+test("a party called constructor is funded like any other", async () => {
+  const renamed = await scenario("claim-payout");
+  renamed.parties.push("constructor");
+  const report = await drill(renamed, { network: "local", at: "alice claims" });
+  assert.equal(report.baseline.balances.constructor, 0n);
+  assert.match(report.baseline.parties["constructor"]!, /^G/);
+});
+
 test("a failing baseline is a tool error", async () => {
   const broken = await scenario("claim-payout");
   broken.steps.push({ ...broken.steps[0]!, name: "alice claims twice" });

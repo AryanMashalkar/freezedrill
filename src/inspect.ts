@@ -39,12 +39,12 @@ export function describeFlags(flags: IssuerFlags): string[] {
 }
 
 /** Read-only: fetches the issuer's flags from Horizon. Sends no transaction. */
-export async function inspect(asset: string, network: InspectNetwork): Promise<string> {
+export async function inspect(asset: string, network: InspectNetwork, timeoutMs = 15_000): Promise<string> {
   const { code, issuer } = parseAsset(asset);
   const url = `${HORIZON[network]}/assets?asset_code=${code}&asset_issuer=${issuer}`;
   let body: { _embedded: { records: { flags: IssuerFlags }[] } };
   try {
-    const response = await fetch(url);
+    const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     body = (await response.json()) as typeof body;
   } catch (error) {
