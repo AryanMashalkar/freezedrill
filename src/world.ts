@@ -4,6 +4,7 @@ import {
   hash, nativeToScVal, xdr, type AuthFlag,
 } from "@stellar/stellar-sdk";
 import { assetRefusal, decodeError } from "./errors.js";
+import { assetFlows, type Flow } from "./flows.js";
 import { Chain, InvocationError, ToolError } from "./network.js";
 import { CONTRACT, fromStroops, toStroops, type Arg, type Call, type Control, type Scenario } from "./scenario.js";
 import type { Balances } from "./verdict.js";
@@ -20,6 +21,8 @@ export interface StepResult {
   ok: boolean;
   /** Absent when the call failed: it was rejected in simulation, so nothing was submitted. */
   txHash?: string;
+  /** Asset movements the call made (successful calls only). */
+  flows?: Flow[];
   error?: string;
   /** Asset contract error code, when the asset contract's refusal failed the call. */
   assetError?: number;
@@ -116,6 +119,11 @@ export class World {
     return this.parties.get(name)!.publicKey();
   }
 
+  private nameOf(address: string): string {
+    if (address === this.contractId) return CONTRACT;
+    return [...this.parties].find(([, key]) => key.publicKey() === address)?.[0] ?? "other";
+  }
+
   private toScVal(arg: Arg): xdr.ScVal {
     if (Array.isArray(arg)) return xdr.ScVal.scvVec(arg.map((a) => this.toScVal(a)));
     if (typeof arg === "string") return new Address(this.address(arg.slice(1))).toScVal();
@@ -131,14 +139,15 @@ export class World {
     return Operation.invokeContractFunction({ contract: this.assetContract, function: fn, args });
   }
 
-  private async invoke(call: Call): Promise<string> {
+  private async invoke(call: Call): Promise<{ txHash: string; flows: Flow[] }> {
     const operation = Operation.invokeContractFunction({
       contract: this.contractId,
       function: call.call,
       args: call.args.map((a) => this.toScVal(a)),
     });
     try {
-      return (await this.chain.soroban(this.parties.get(call.signer)!, operation)).hash;
+      const { hash: txHash, events } = await this.chain.soroban(this.parties.get(call.signer)!, operation);
+      return { txHash, flows: assetFlows(events, this.assetContract, (address) => this.nameOf(address)) };
     } catch (error) {
       if (!(error instanceof InvocationError)) throw error;
       const decoded = decodeError(error.message, error.errors, {
@@ -177,7 +186,7 @@ export class World {
     const setupTxs: string[] = [];
     for (const [i, call] of this.scenario.setup.entries()) {
       try {
-        setupTxs.push(await this.invoke(call));
+        setupTxs.push((await this.invoke(call)).txHash);
       } catch (error) {
         if (!(error instanceof InvocationError)) throw error;
         throw new ToolError(`setup[${i}] (${call.call}) failed: ${error.message}`);
@@ -190,7 +199,7 @@ export class World {
       await beforeStep?.();
       if (disturbance?.at === i) applied = await this.apply(disturbance);
       try {
-        steps.push({ name: step.name, ok: true, txHash: await this.invoke(step) });
+        steps.push({ name: step.name, ok: true, ...(await this.invoke(step)) });
       } catch (error) {
         if (!(error instanceof InvocationError)) throw error;
         const { message, assetError } = error;

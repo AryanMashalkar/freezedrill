@@ -107,7 +107,8 @@ const frozenContract = {
   baseline: { ...baseline, contract: 0n },
   final: { payer: 0n, alice: 0n, bob: 0n, contract: 100n },
 };
-const refused = (name: string, assetError = 11) => ({ name, assetError });
+const flow = (from: string, to: string, amount: bigint) => ({ from, to, amount });
+const refused = (name: string, assetError = 11) => ({ name, assetError, flows: [flow("contract", "alice", 50n)] });
 
 test("INHERENT: the asset contract refuses the contract's own frozen or removed balance", () => {
   const result = run({ ...frozenContract, failed: [refused("alice claims"), refused("bob claims")] });
@@ -128,6 +129,28 @@ test("not INHERENT when anything else failed, or more is lost than was exposed",
   assert.equal(more.verdict, "FUNDS_STUCK");
   const party = run({ target: "alice", exposed: 100n, failed: [refused("bob claims")] });
   assert.equal(party.verdict, "BYSTANDERS_BLOCKED");
+});
+
+test("not INHERENT when money was only routed through the contract, whatever the amount", () => {
+  // Same contract, same step: alice pays bob through the contract, which also holds 100.
+  for (const amount of [10n, 150n]) {
+    const result = run({
+      target: "contract",
+      exposed: 100n,
+      failed: [{ name: "pay", assetError: 11, flows: [flow("alice", "contract", amount), flow("contract", "bob", amount)] }],
+      steps: [{ name: "pay", benefits: ["bob"] }],
+      baseline: { alice: amount, bob: 0n, contract: 100n },
+      final: { alice: amount, bob: 0n, contract: 100n },
+    });
+    assert.notEqual(result.verdict, "INHERENT", `amount ${amount}`);
+    assert.equal(result.verdict, "BYSTANDERS_BLOCKED");
+  }
+});
+
+test("not INHERENT when others lose more than the failed steps paid from the contract's balance", () => {
+  const flows = [flow("payer", "contract", 90n), flow("contract", "alice", 50n), flow("contract", "bob", 50n)];
+  const result = run({ ...frozenContract, failed: [{ name: "distribute", assetError: 11, flows }], steps: distribute });
+  assert.equal(result.verdict, "FUNDS_STUCK");
 });
 
 test("exit code is 1 for avoidable harm only", () => {

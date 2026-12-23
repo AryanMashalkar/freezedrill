@@ -71,6 +71,10 @@ export function toJson(report: Report): string {
   const run = <T extends Run>(r: T) => ({
     ...r,
     ...(r.clawed !== undefined && { clawed: fromStroops(r.clawed) }),
+    steps: r.steps.map((s) => ({
+      ...s,
+      ...(s.flows && { flows: s.flows.map((f) => ({ ...f, amount: fromStroops(f.amount) })) }),
+    })),
     balances: formatBalances(r.balances),
   });
   return JSON.stringify(

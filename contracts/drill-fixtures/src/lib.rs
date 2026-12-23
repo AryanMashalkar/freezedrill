@@ -2,7 +2,7 @@
 //! Deliberately awkward behaviour for FreezeDrill's integration tests. Not a sample.
 
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, token, vec, Address, Env, Vec,
+    contract, contracterror, contractimpl, contracttype, panic_with_error, token, vec, Address, Env, Vec,
 };
 
 #[contracterror]
@@ -11,6 +11,8 @@ use soroban_sdk::{
 pub enum Error {
     NothingToClaim = 1,
     NotRegistered = 2,
+    /// Deliberately the same number as the asset contract's BalanceDeauthorized.
+    NeedsReview = 11,
 }
 
 #[contracttype]
@@ -115,5 +117,38 @@ impl Fixtures {
         env.storage().instance().set(&paid, &true);
         token_client(&env).transfer(&env.current_contract_address(), &to, &SHARE);
         Ok(())
+    }
+
+    pub fn deposit(env: Env, from: Address, amount: i128) {
+        from.require_auth();
+        token_client(&env).transfer(&from, &env.current_contract_address(), &amount);
+    }
+
+    /// Needlessly routes a payment through the contract instead of from -> to.
+    pub fn route(env: Env, from: Address, to: Address, amount: i128) {
+        from.require_auth();
+        let me = env.current_contract_address();
+        let token = token_client(&env);
+        token.transfer(&from, &me, &amount);
+        token.transfer(&me, &to, &amount);
+    }
+
+    /// Catches the asset contract's refusal, then fails with its own error #11.
+    pub fn settle(env: Env, to: Address) -> Result<(), Error> {
+        to.require_auth();
+        let me = env.current_contract_address();
+        if token_client(&env).try_transfer(&me, &to, &SHARE).is_err() {
+            return Err(Error::NeedsReview);
+        }
+        Ok(())
+    }
+
+    /// The same, failing with `panic_with_error!` instead of a returned error.
+    pub fn settle_panic(env: Env, to: Address) {
+        to.require_auth();
+        let me = env.current_contract_address();
+        if token_client(&env).try_transfer(&me, &to, &SHARE).is_err() {
+            panic_with_error!(&env, Error::NeedsReview);
+        }
     }
 }

@@ -76,6 +76,22 @@ test("a fallback claim rescues the others when the batch payment fails", async (
   assert.equal((await freezeBob([distribute])).verdict, "FUNDS_STUCK");
 });
 
+test("a payment routed through the contract is harm, whatever its size", async () => {
+  // The regression: at 10 (less than the 100 held) this was INHERENT, at 150 it was not.
+  for (const amount of ["10", "150"]) {
+    const router = fixture([], [{ name: "alice pays bob", call: "route", signer: "alice" }]);
+    router.parties = ["payer", "alice", "bob", "carol", "dave"];
+    router.mint = { dave: "100", alice: amount };
+    router.setup = [{ call: "deposit", signer: "dave", args: ["@dave", { amount: "100" }] }];
+    router.steps[0]!.args = ["@alice", "@bob", { amount }];
+    router.steps[0]!.benefits = ["bob"];
+    const report = await drill(router, { network: "local" });
+    const held = report.cells.find((c) => c.target === "contract" && c.control === "freeze")!;
+    assert.equal(held.verdict, "BYSTANDERS_BLOCKED", `amount ${amount}`);
+    assert.equal(report.exitCode, 1);
+  }
+});
+
 test("batch-payout: one frozen recipient strands everyone else's money", async () => {
   const report = await drill(await scenario("batch-payout"), { network: "local" });
   assert.deepEqual(verdicts(report.cells), {

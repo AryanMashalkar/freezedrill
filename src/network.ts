@@ -52,6 +52,7 @@ export class InvocationError extends Error {
 export interface Submitted {
   hash: string;
   returnValue: xdr.ScVal | undefined;
+  events: xdr.ContractEvent[];
 }
 
 export const onChainFailure = (hash: string) =>
@@ -119,7 +120,10 @@ export class Chain {
       throw new ToolError(`transaction ${sent.hash} rejected: ${sent.status} ${code}`);
     }
     const result = await this.server.pollTransaction(sent.hash, { attempts: 60, sleepStrategy: () => 500 });
-    if (result.status === "SUCCESS") return { hash: sent.hash, returnValue: result.returnValue };
+    if (result.status === "SUCCESS") {
+      const events = result.events?.contractEventsXdr?.flat() ?? [];
+      return { hash: sent.hash, returnValue: result.returnValue, events };
+    }
     // Every transaction here was built from a simulation that succeeded (or is a
     // classic setup transaction), so a failure now says nothing about the control
     // being drilled: footprint or resource mismatch, or a nondeterministic contract.

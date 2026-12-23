@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { contract } from "@stellar/stellar-sdk";
 import { assertSameOutcome } from "./determinism.js";
+import { netOutflow } from "./flows.js";
 import { Chain, NETWORKS, ToolError, type NetworkName } from "./network.js";
 import { CONTRACT, controlsFor, type Control, type Scenario } from "./scenario.js";
 import { isHarm, judge, worst, type Balances, type Judgement } from "./verdict.js";
@@ -85,6 +86,20 @@ export function checkBaseline(scenario: Pick<Scenario, "steps">, baseline: Pick<
   if (baseline.steps.every((s) => !s.ok)) throw new ToolError("baseline: no step succeeded, so there is nothing to drill");
 }
 
+/**
+ * The asset events of each step must explain how the contract's balance changed,
+ * or verdicts that depend on what a step paid would rest on nothing.
+ */
+export function checkFlows(baseline: Pick<Run, "steps" | "balances">, holdings: Balances[]): void {
+  baseline.steps.forEach((step, i) => {
+    const after = holdings[i + 1] ?? baseline.balances;
+    const change = after[CONTRACT]! - holdings[i]![CONTRACT]!;
+    if (change !== -netOutflow(step.flows ?? [], CONTRACT)) {
+      throw new ToolError(`step "${step.name}": the RPC's asset events do not add up to the contract's balance change`);
+    }
+  });
+}
+
 /** Baseline (twice), then every target x control x step, each in its own fresh world. */
 export async function drill(scenario: Scenario, options: DrillOptions): Promise<Report> {
   const say = options.onProgress ?? (() => {});
@@ -106,6 +121,7 @@ export async function drill(scenario: Scenario, options: DrillOptions): Promise<
   if (!baseline || !again) throw new ToolError("baseline did not run");
   assertSameOutcome("baseline run twice", baseline, again);
   checkBaseline(scenario, baseline);
+  checkFlows(baseline, holdings);
 
   const matrix = [CONTRACT, ...scenario.parties].flatMap((target) =>
     controlsFor(scenario.asset).map((control) => {
@@ -140,7 +156,10 @@ export async function drill(scenario: Scenario, options: DrillOptions): Promise<
       exposed: control === "clawback" ? (run.clawed ?? 0n) : later.reduce((a, b) => (a > b ? a : b)),
       ...(run.clawed !== undefined && { clawed: run.clawed }),
       steps: scenario.steps,
-      failed: run.steps.filter((s, i) => !s.ok && baseline.steps[i]!.ok),
+      failed: run.steps.flatMap((s, i) => {
+        const before = baseline.steps[i]!;
+        return !s.ok && before.ok ? [{ ...s, ...(before.flows && { flows: before.flows }) }] : [];
+      }),
       baseline: baseline.balances,
       final: run.balances,
     });

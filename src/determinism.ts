@@ -6,7 +6,8 @@ export function outcome(run: Pick<Run, "steps" | "balances">, steps = run.steps.
   return [
     ...run.steps.slice(0, steps).map((s) => {
       const error = s.error?.replace(/(\(#\d+\)).*$/s, "$1");
-      return `step "${s.name}" ${s.ok ? "ok" : `failed (${error})`}`;
+      const moved = s.flows?.map((f) => `${f.from}>${f.to} ${f.amount}`).join(", ");
+      return `step "${s.name}" ${s.ok ? `ok${moved ? `, moved ${moved}` : ""}` : `failed (${error})`}`;
     }),
     ...(steps === run.steps.length ? Object.entries(run.balances).map(([name, v]) => `${name} holds ${v} stroops`) : []),
   ];

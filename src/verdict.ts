@@ -1,3 +1,4 @@
+import { netOutflow, type Flow } from "./flows.js";
 import { CONTRACT, type Control } from "./scenario.js";
 
 export type Verdict = "FUNDS_STUCK" | "BYSTANDERS_BLOCKED" | "INHERENT" | "CONTAINED" | "NO_EFFECT" | "NOT_EXERCISED";
@@ -10,7 +11,7 @@ export interface VerdictInput {
   steps: { name: string; benefits: string[]; optional?: boolean }[];
   control: Control;
   /** The steps that failed in this cell and succeeded in the baseline. */
-  failed: { name: string; assetError?: number }[];
+  failed: { name: string; assetError?: number; /** What the step moved in the baseline. */ flows?: Flow[] }[];
   /**
    * For the contract as target: the most of its own balance the control could
    * take out of use (the amount clawed, or the most it holds in the baseline
@@ -45,8 +46,11 @@ const REFUSAL: Record<Control, number> = { freeze: 11, clawback: 10 };
  * - BYSTANDERS_BLOCKED: not stuck, but someone other than the target is harmed.
  * - INHERENT: harm from targeting the contract's own balance that its code
  *   cannot override: every failed step failed because the asset contract
- *   refused the frozen or removed balance, and the others lose no more than
- *   `exposed`. Any other failure or loss keeps the verdicts above.
+ *   refused the frozen or removed balance, every one of them paid out of that
+ *   balance in the baseline (more left the contract than came in), and the
+ *   others lose no more than those steps paid, nor more than `exposed`. Money
+ *   merely routed through the contract does not count: it could have gone
+ *   directly. Any other failure or loss keeps the verdicts above.
  * - CONTAINED: a step failed or a balance changed, but only the target is affected.
  * - NO_EFFECT: no step failed and every balance equals the baseline.
  */
@@ -88,13 +92,17 @@ export function judge({ target, control, steps, failed, baseline, final, exposed
   let stuck = excess < lost ? excess : lost;
   if (stuck < 0n) stuck = 0n;
 
+  // What each failed step took out of the contract's own balance in the baseline.
+  const paid = failed.map((f) => netOutflow(f.flows ?? [], CONTRACT));
+
   const changed = Object.keys(baseline).some((name) => baseline[name] !== final[name]);
   const inherent =
     target === CONTRACT &&
     (stuck > 0n || harmed.size > 0) &&
     // A freeze can only hurt through refused transfers; a clawback can also just leave less to pay.
     (control === "clawback" || failed.length > 0) &&
-    failed.every((f) => f.assetError === REFUSAL[control]) &&
+    failed.every((f, i) => f.assetError === REFUSAL[control] && paid[i]! > 0n) &&
+    (failed.length === 0 || lost <= paid.reduce((a, b) => a + b, 0n)) &&
     lost <= exposed;
 
   const verdict: Verdict =
