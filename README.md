@@ -15,7 +15,7 @@ Needs Node 22.12 or newer and Docker. No Rust: the sample contracts are committe
 
 ```sh
 docker run -d --name stellar -p 8000:8000 stellar/quickstart:latest --local --enable rpc,horizon
-# wait until the network is up (under a minute or two), then:
+# wait until the network is up, then:
 npm ci && npm run demo
 ```
 
