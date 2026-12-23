@@ -65,6 +65,22 @@ test("the worst point of a cell wins; ties go to the larger stuck amount", () =>
   assert.deepEqual(worst([j("NOT_EXERCISED"), j("CONTAINED")]), j("CONTAINED"));
 });
 
+test("the target's own share left in the contract is not stuck money of others", () => {
+  // The contract keeps alice's 50; bob is short for another reason.
+  const result = run({ failed: ["alice claims"].map((name) => ({ name })), final: { payer: 50n, alice: 0n, bob: 20n, contract: 50n } });
+  assert.deepEqual(result, { verdict: "BYSTANDERS_BLOCKED", harmed: ["bob"], stuck: 0n });
+});
+
+test("a clawed amount is not mistaken for the target's share still in the contract", () => {
+  const result = run({ control: "clawback", clawed: 50n, final: { payer: 0n, alice: 0n, bob: 0n, contract: 50n } });
+  assert.equal(result.stuck, 50n);
+});
+
+test("a short party that no step lists in benefits still counts", () => {
+  const result = run({ final: { payer: 0n, alice: 50n, bob: 50n, contract: 30n }, baseline: { ...baseline, payer: 30n } });
+  assert.deepEqual(result, { verdict: "FUNDS_STUCK", harmed: ["payer"], stuck: 30n });
+});
+
 const frozenContract = {
   target: "contract",
   exposed: 100n,

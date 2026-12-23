@@ -17,6 +17,8 @@ export interface VerdictInput {
    * from the freeze onwards).
    */
   exposed?: bigint;
+  /** Stroops a clawback removed from the target: gone, not sitting in the contract. */
+  clawed?: bigint;
   baseline: Balances;
   final: Balances;
 }
@@ -36,8 +38,10 @@ const REFUSAL: Record<Control, number> = { freeze: 11, clawback: 10 };
  * A party other than the target is harmed if it benefits from a failed step, or
  * ends with less than in the baseline.
  *
- * - FUNDS_STUCK: the contract holds more than in the baseline AND declared
- *   beneficiaries other than the target are short. stuck = min(excess, shortfall).
+ * - FUNDS_STUCK: the contract holds more than in the baseline, beyond the
+ *   target's own unpaid share, AND parties other than the target are short.
+ *   stuck = min(that excess, their shortfall). A short party counts whether or
+ *   not a step lists it in `benefits`.
  * - BYSTANDERS_BLOCKED: not stuck, but someone other than the target is harmed.
  * - INHERENT: harm from targeting the contract's own balance that its code
  *   cannot override: every failed step failed because the asset contract
@@ -59,10 +63,7 @@ export function worst<T extends Judgement>(judgements: T[]): T | undefined {
 
 export const isHarm = (verdict: Verdict) => verdict === "FUNDS_STUCK" || verdict === "BYSTANDERS_BLOCKED";
 
-export function judge({ target, control, steps, failed, baseline, final, exposed = 0n }: VerdictInput): Judgement {
-  const beneficiaries = new Set(steps.flatMap((s) => s.benefits));
-  beneficiaries.delete(target);
-
+export function judge({ target, control, steps, failed, baseline, final, exposed = 0n, clawed = 0n }: VerdictInput): Judgement {
   const shortfall = (name: string): bigint => {
     const missing = (baseline[name] ?? 0n) - (final[name] ?? 0n);
     return missing > 0n ? missing : 0n;
@@ -77,15 +78,17 @@ export function judge({ target, control, steps, failed, baseline, final, exposed
     if (name !== target && name !== CONTRACT && shortfall(name) > 0n) harmed.add(name);
   }
 
-  const excess = (final[CONTRACT] ?? 0n) - (baseline[CONTRACT] ?? 0n);
-  const owed = [...beneficiaries].reduce((sum, name) => sum + shortfall(name), 0n);
-  let stuck = excess < owed ? excess : owed;
+  // What the other parties are short, and what the contract keeps that is not
+  // simply the target's own share (which a clawed amount is not part of).
+  const lost = Object.keys(baseline)
+    .filter((name) => name !== CONTRACT && name !== target)
+    .reduce((sum, name) => sum + shortfall(name), 0n);
+  const unpaid = target === CONTRACT ? 0n : shortfall(target) - clawed;
+  const excess = (final[CONTRACT] ?? 0n) - (baseline[CONTRACT] ?? 0n) - (unpaid > 0n ? unpaid : 0n);
+  let stuck = excess < lost ? excess : lost;
   if (stuck < 0n) stuck = 0n;
 
   const changed = Object.keys(baseline).some((name) => baseline[name] !== final[name]);
-  const lost = Object.keys(baseline)
-    .filter((name) => name !== CONTRACT)
-    .reduce((sum, name) => sum + shortfall(name), 0n);
   const inherent =
     target === CONTRACT &&
     (stuck > 0n || harmed.size > 0) &&

@@ -132,6 +132,7 @@ export async function drill(scenario: Scenario, options: DrillOptions): Promise<
       target,
       control,
       exposed: control === "clawback" ? (run.clawed ?? 0n) : later.reduce((a, b) => (a > b ? a : b)),
+      ...(run.clawed !== undefined && { clawed: run.clawed }),
       steps: scenario.steps,
       failed: run.steps.filter((s) => !s.ok),
       baseline: baseline.balances,
