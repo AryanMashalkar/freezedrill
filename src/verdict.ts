@@ -1,6 +1,6 @@
 import { CONTRACT } from "./scenario.js";
 
-export type Verdict = "FUNDS_STUCK" | "BYSTANDERS_BLOCKED" | "CONTAINED" | "NO_EFFECT";
+export type Verdict = "FUNDS_STUCK" | "BYSTANDERS_BLOCKED" | "CONTAINED" | "NO_EFFECT" | "NOT_EXERCISED";
 
 /** Token balances in stroops, keyed by party name and `contract`. */
 export type Balances = Record<string, bigint>;
@@ -32,6 +32,19 @@ export interface Judgement {
  * - CONTAINED: a step failed or a balance changed, but only the target is affected.
  * - NO_EFFECT: no step failed and every balance equals the baseline.
  */
+/** Worst first. NOT_EXERCISED is what a cell is when there is nothing to rank. */
+const SEVERITY: Verdict[] = ["FUNDS_STUCK", "BYSTANDERS_BLOCKED", "CONTAINED", "NO_EFFECT", "NOT_EXERCISED"];
+
+/** The worst of several judgements of one cell; ties go to more stuck, more harmed, then the earliest. */
+export function worst<T extends Judgement>(judgements: T[]): T | undefined {
+  const rank = (j: Judgement) => SEVERITY.indexOf(j.verdict);
+  return [...judgements].sort(
+    (a, b) => rank(a) - rank(b) || Number(b.stuck - a.stuck) || b.harmed.length - a.harmed.length,
+  )[0];
+}
+
+export const isHarm = (verdict: Verdict) => verdict === "FUNDS_STUCK" || verdict === "BYSTANDERS_BLOCKED";
+
 export function judge({ target, steps, failed, baseline, final }: VerdictInput): Judgement {
   const beneficiaries = new Set(steps.flatMap((s) => s.benefits));
   beneficiaries.delete(target);

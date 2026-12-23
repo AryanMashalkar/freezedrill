@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { exitCodeFor } from "../../src/engine.js";
-import { judge, type VerdictInput } from "../../src/verdict.js";
+import { judge, worst, type VerdictInput } from "../../src/verdict.js";
 
 // Three parties; the baseline pays alice 50 and bob 50 out of the contract.
 const baseline = { payer: 0n, alice: 50n, bob: 50n, contract: 0n };
@@ -57,6 +57,12 @@ test("BYSTANDERS_BLOCKED: a step serving others fails even if balances match", (
 test("BYSTANDERS_BLOCKED: a bystander is paid less without any failure", () => {
   const result = run({ final: { ...baseline, bob: 25n } });
   assert.deepEqual(result, { verdict: "BYSTANDERS_BLOCKED", harmed: ["bob"], stuck: 0n });
+});
+
+test("the worst point of a cell wins; ties go to the larger stuck amount", () => {
+  const j = (verdict: "CONTAINED" | "FUNDS_STUCK" | "NOT_EXERCISED", stuck = 0n) => ({ verdict, harmed: [], stuck });
+  assert.deepEqual(worst([j("CONTAINED"), j("FUNDS_STUCK", 1n), j("FUNDS_STUCK", 5n)]), j("FUNDS_STUCK", 5n));
+  assert.deepEqual(worst([j("NOT_EXERCISED"), j("CONTAINED")]), j("CONTAINED"));
 });
 
 test("exit code is 1 for unaccepted harm only", () => {

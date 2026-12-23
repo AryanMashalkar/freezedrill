@@ -1,5 +1,6 @@
 import type { Cell, Report } from "./engine.js";
 import { fromStroops } from "./scenario.js";
+import { isHarm } from "./verdict.js";
 import { formatBalances, type Run } from "./world.js";
 
 function label(cell: Cell): string {
@@ -13,14 +14,15 @@ function failures(cell: Cell): string {
 }
 
 /** Terminal version: steps grouped by error, without the host's message. */
-function shortFailures(cell: Cell): string {
-  if (cell.control === "clawback" && cell.controlTx === undefined) return "- (nothing to claw back at this point)";
+export function shortFailures(cell: Cell): string {
   const byError = new Map<string, string[]>();
   for (const step of cell.steps.filter((s) => !s.ok)) {
     const error = step.error!.replace(/(\(#\d+\)).*$/, "$1");
     byError.set(error, [...(byError.get(error) ?? []), step.name]);
   }
-  return [...byError].map(([error, names]) => `${names.join(", ")}: ${error}`).join("; ") || "-";
+  const failed = [...byError].map(([error, names]) => `${names.join(", ")}: ${error}`).join("; ");
+  if (failed) return failed;
+  return cell.verdict === "NOT_EXERCISED" ? "- (nothing to claw back at any tested point)" : "-";
 }
 
 function table(rows: string[][]): string {
@@ -30,24 +32,34 @@ function table(rows: string[][]): string {
   return [line(head!), widths.map((w) => "-".repeat(w)).join("  "), ...body.map(line)].join("\n");
 }
 
-function summary(report: Report): string {
-  const bad = report.cells.filter(
-    (c) => c.accepted === undefined && (c.verdict === "FUNDS_STUCK" || c.verdict === "BYSTANDERS_BLOCKED"),
-  );
+const cellName = (c: Cell) => `${c.control} ${c.target}`;
+
+export function summary(report: Report): string {
+  const total = report.cells.length;
+  const bad = report.cells.filter((c) => c.accepted === undefined && isHarm(c.verdict));
+  const skipped = report.cells.filter((c) => c.verdict === "NOT_EXERCISED");
   const accepted = report.cells.filter((c) => c.accepted !== undefined).length;
-  const note = accepted ? ` (${accepted} cells are accepted risks and not counted)` : "";
-  return bad.length === 0
-    ? `PASS: no unaccepted cell harms anyone but the target${note}`
-    : `FAIL: ${bad.length} of ${report.cells.length} cells harm someone other than the target${note}`;
+  const notes = [
+    bad.length
+      ? `FAIL: ${bad.length} of ${total} cells harm someone other than the target`
+      : `PASS: no harm to anyone but the target in the ${total - skipped.length} of ${total} cells exercised`,
+  ];
+  if (accepted) notes.push(`${accepted} cells are accepted risks and not counted`);
+  if (skipped.length) {
+    notes.push(`${skipped.length} NOT_EXERCISED, so not covered by this result: ${skipped.map(cellName).join(", ")}`);
+  }
+  return notes.join("\n");
 }
 
 export function toTable(report: Report): string {
-  const rows = [["TARGET", "CONTROL", "VERDICT", "HARMED", "STUCK", "FAILED STEPS"]];
+  const rows = [["TARGET", "CONTROL", "VERDICT", "BEFORE STEP", "HARMED", "STUCK", "FAILED STEPS"]];
   for (const c of report.cells) {
-    rows.push([c.target, c.control, label(c), c.harmed.join(",") || "-", fromStroops(c.stuck), shortFailures(c)]);
+    const at = c.appliedBefore ?? "-";
+    rows.push([c.target, c.control, label(c), at, c.harmed.join(",") || "-", fromStroops(c.stuck), shortFailures(c)]);
   }
   return [
-    `${report.scenario} on ${report.network}; control applied before "${report.appliedBefore}"; baseline ok`,
+    `${report.scenario} on ${report.network}; baseline ok twice; each control tried before: ${report.testedPoints.join(", ")}`,
+    "Each row shows the worst of those points.",
     "",
     table(rows),
     "",
@@ -56,12 +68,20 @@ export function toTable(report: Report): string {
 }
 
 export function toJson(report: Report): string {
-  const run = <T extends Run>(r: T) => ({ ...r, balances: formatBalances(r.balances) });
+  const run = <T extends Run>(r: T) => ({
+    ...r,
+    ...(r.clawed !== undefined && { clawed: fromStroops(r.clawed) }),
+    balances: formatBalances(r.balances),
+  });
   return JSON.stringify(
     {
       ...report,
       baseline: run(report.baseline),
-      cells: report.cells.map((c) => ({ ...run(c), stuck: fromStroops(c.stuck) })),
+      cells: report.cells.map((c) => ({
+        ...run(c),
+        stuck: fromStroops(c.stuck),
+        points: c.points.map((p) => ({ ...p, stuck: fromStroops(p.stuck) })),
+      })),
     },
     null,
     2,
@@ -94,14 +114,15 @@ export function toMarkdown(report: Report): string {
   return [
     `# FreezeDrill: ${report.scenario}`,
     "",
-    `Network: ${report.network}. Control applied before step \`${report.appliedBefore}\`.`,
+    `Network: ${report.network}. Each control was tried before: ${report.testedPoints.map((p) => `\`${p}\``).join(", ")}.`,
+    "Each row and run shows the worst of those points.",
     "",
     `**${summary(report)}**`,
     "",
-    "| Target | Control | Verdict | Harmed | Stuck | Failed steps |",
-    "| --- | --- | --- | --- | --- | --- |",
+    "| Target | Control | Verdict | Before step | Harmed | Stuck | Failed steps |",
+    "| --- | --- | --- | --- | --- | --- | --- |",
     ...report.cells.map((c) =>
-      `| ${[c.target, c.control, label(c), c.harmed.join(", ") || "-", fromStroops(c.stuck), escape(failures(c))].join(" | ")} |`,
+      `| ${[c.target, c.control, label(c), escape(c.appliedBefore ?? "-"), c.harmed.join(", ") || "-", fromStroops(c.stuck), escape(failures(c))].join(" | ")} |`,
     ),
     "",
     ...report.cells
@@ -111,13 +132,12 @@ export function toMarkdown(report: Report): string {
     "## Runs",
     "",
     runSection("baseline", report.baseline),
-    ...report.cells.map((c) =>
-      runSection(
-        `${c.control} ${c.target}`,
-        c.control === "clawback" && c.controlTx === undefined
-          ? { ...c, note: "no control applied: the target held no tokens, so there was nothing to claw back" }
-          : c,
-      ),
-    ),
+    ...report.cells.map((c) => {
+      const note =
+        c.verdict === "NOT_EXERCISED"
+          ? "no control applied: the target held no tokens at any tested point, so there was nothing to claw back"
+          : `every point: ${c.points.map((p) => `before ${p.appliedBefore}: ${p.verdict}`).join("; ")}`;
+      return runSection(cellName(c), { ...c, note });
+    }),
   ].join("\n");
 }

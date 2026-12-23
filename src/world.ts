@@ -37,6 +37,8 @@ export interface Run {
   setupTxs: string[];
   /** Absent when there was no control, or nothing to claw back. */
   controlTx?: string;
+  /** Stroops the clawback removed from the target. */
+  clawed?: bigint;
   steps: StepResult[];
   balances: Balances;
 }
@@ -148,19 +150,25 @@ export class World {
     return (await this.chain.read(this.issuer.publicKey(), this.assetCall("balance", [id]))) as bigint;
   }
 
-  private async apply({ target, control }: Disturbance): Promise<string | undefined> {
+  async balances(): Promise<Balances> {
+    const balances: Balances = {};
+    for (const name of [...this.scenario.parties, CONTRACT]) balances[name] = await this.balance(name);
+    return balances;
+  }
+
+  private async apply({ target, control }: Disturbance): Promise<{ controlTx?: string; clawed?: bigint }> {
     const id = new Address(this.address(target)).toScVal();
     if (control === "freeze") {
       const operation = this.assetCall("set_authorized", [id, nativeToScVal(false)]);
-      return (await this.chain.soroban(this.issuer, operation)).hash;
+      return { controlTx: (await this.chain.soroban(this.issuer, operation)).hash };
     }
     const amount = await this.balance(target);
-    if (amount === 0n) return undefined;
+    if (amount === 0n) return {};
     const operation = this.assetCall("clawback", [id, nativeToScVal(amount, { type: "i128" })]);
-    return (await this.chain.soroban(this.issuer, operation)).hash;
+    return { controlTx: (await this.chain.soroban(this.issuer, operation)).hash, clawed: amount };
   }
 
-  async run(disturbance?: Disturbance): Promise<Run> {
+  async run(disturbance?: Disturbance, beforeStep?: () => Promise<void>): Promise<Run> {
     const setupTxs: string[] = [];
     for (const [i, call] of this.scenario.setup.entries()) {
       try {
@@ -171,10 +179,11 @@ export class World {
       }
     }
 
-    let controlTx: string | undefined;
+    let applied: { controlTx?: string; clawed?: bigint } = {};
     const steps: StepResult[] = [];
     for (const [i, step] of this.scenario.steps.entries()) {
-      if (disturbance?.at === i) controlTx = await this.apply(disturbance);
+      await beforeStep?.();
+      if (disturbance?.at === i) applied = await this.apply(disturbance);
       try {
         steps.push({ name: step.name, ok: true, txHash: await this.invoke(step) });
       } catch (error) {
@@ -183,15 +192,13 @@ export class World {
       }
     }
 
-    const balances: Balances = {};
-    for (const name of [...this.scenario.parties, CONTRACT]) balances[name] = await this.balance(name);
-
+    const balances = await this.balances();
     return {
       issuer: this.issuer.publicKey(),
       assetContract: this.assetContract,
       contractId: this.contractId,
       setupTxs,
-      ...(controlTx && { controlTx }),
+      ...applied,
       steps,
       balances,
     };

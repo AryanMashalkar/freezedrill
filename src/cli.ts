@@ -11,7 +11,9 @@ const USAGE = `usage:
   freezedrill run <scenario.json> [--network local|testnet] [--at <step>] [--json <file>] [--md <file>]
   freezedrill inspect <CODE:ISSUER> [--network mainnet|testnet|local]
 
-exit codes: 0 all contained, 1 bystanders blocked or funds stuck, 2 tool error`;
+each control is tried before every step; --at narrows that to one step
+exit codes: 0 no harm beyond the target in the cells exercised, 1 bystanders blocked or funds stuck,
+2 tool error. Cells listed as NOT_EXERCISED were not tested and are not covered by exit code 0.`;
 
 function choose<T extends string>(value: string, allowed: T[]): T {
   if (!allowed.includes(value as T)) throw new Error(`--network must be one of: ${allowed.join(", ")}`);

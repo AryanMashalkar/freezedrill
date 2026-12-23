@@ -3,12 +3,24 @@ import { contract } from "@stellar/stellar-sdk";
 import { assertSameOutcome } from "./determinism.js";
 import { Chain, NETWORKS, ToolError, type NetworkName } from "./network.js";
 import { CONTRACT, controlsFor, type Control, type Scenario } from "./scenario.js";
-import { judge, type Judgement } from "./verdict.js";
+import { isHarm, judge, worst, type Balances, type Judgement } from "./verdict.js";
 import { World, type ContractBinary, type Run } from "./world.js";
 
+/** The outcome of applying one control before one step. */
+export interface Point extends Judgement {
+  appliedBefore: string;
+}
+
+/**
+ * One target and control. The run, verdict, harmed and stuck are those of the
+ * worst point; `points` lists every point at which the control did something.
+ */
 export interface Cell extends Run, Judgement {
   target: string;
   control: Control;
+  /** Absent when NOT_EXERCISED. */
+  appliedBefore?: string;
+  points: Point[];
   /** Reason from the scenario's acceptedRisks, if this cell is listed there. */
   accepted?: string;
 }
@@ -16,8 +28,8 @@ export interface Cell extends Run, Judgement {
 export interface Report {
   scenario: string;
   network: NetworkName;
-  /** Name of the step before which each control was applied. */
-  appliedBefore: string;
+  /** Names of the steps before which each control was tried. */
+  testedPoints: string[];
   stepDefs: { name: string; signer: string; benefits: string[] }[];
   baseline: Run;
   cells: Cell[];
@@ -26,12 +38,12 @@ export interface Report {
 
 export interface DrillOptions {
   network: NetworkName;
-  /** Step name to apply the control before. Defaults to the first step. */
+  /** Only apply controls before this step. Defaults to trying every step. */
   at?: string;
   onProgress?: (message: string) => void;
 }
 
-const CONCURRENCY = 4;
+const CONCURRENCY = 8;
 
 export async function loadContract(path: string): Promise<ContractBinary> {
   let wasm: Uint8Array;
@@ -47,10 +59,7 @@ export async function loadContract(path: string): Promise<ContractBinary> {
 }
 
 export function exitCodeFor(cells: Pick<Cell, "verdict" | "accepted">[]): 0 | 1 {
-  const bad = cells.some(
-    (c) => c.accepted === undefined && (c.verdict === "FUNDS_STUCK" || c.verdict === "BYSTANDERS_BLOCKED"),
-  );
-  return bad ? 1 : 0;
+  return cells.some((c) => c.accepted === undefined && isHarm(c.verdict)) ? 1 : 0;
 }
 
 async function pool<T, R>(items: T[], worker: (item: T) => Promise<R>): Promise<R[]> {
@@ -71,31 +80,55 @@ async function pool<T, R>(items: T[], worker: (item: T) => Promise<R>): Promise<
   return results;
 }
 
-/** Baseline first, then every target x control, each in its own fresh world. */
+/** Baseline (twice), then every target x control x step, each in its own fresh world. */
 export async function drill(scenario: Scenario, options: DrillOptions): Promise<Report> {
   const say = options.onProgress ?? (() => {});
-  const at = options.at === undefined ? 0 : scenario.steps.findIndex((s) => s.name === options.at);
-  if (at < 0) {
-    throw new ToolError(`--at: no step named "${options.at}" (steps: ${scenario.steps.map((s) => s.name).join(", ")})`);
+  const names = scenario.steps.map((s) => s.name);
+  if (options.at !== undefined && !names.includes(options.at)) {
+    throw new ToolError(`--at: no step named "${options.at}" (steps: ${names.join(", ")})`);
   }
+  const indices = options.at === undefined ? names.map((_, i) => i) : [names.indexOf(options.at)];
   const binary = await loadContract(scenario.contract.wasm);
   const chain = await Chain.connect(NETWORKS[options.network]);
 
   say(`${scenario.name}: baseline, twice`);
-  const [baseline, again] = await pool([0, 1], async () => (await World.create(chain, scenario, binary)).run());
+  /** Balances before each step of the first baseline run. */
+  const holdings: Balances[] = [];
+  const [baseline, again] = await pool([true, false], async (trace) => {
+    const world = await World.create(chain, scenario, binary);
+    return world.run(undefined, trace ? async () => void holdings.push(await world.balances()) : undefined);
+  });
   if (!baseline || !again) throw new ToolError("baseline did not run");
   assertSameOutcome("baseline run twice", baseline, again);
   const broken = baseline.steps.find((s) => !s.ok);
   if (broken) throw new ToolError(`baseline failed at step "${broken.name}": ${broken.error}`);
 
   const matrix = [CONTRACT, ...scenario.parties].flatMap((target) =>
-    controlsFor(scenario.asset).map((control) => ({ target, control })),
+    controlsFor(scenario.asset).map((control) => {
+      // Up to the control a run is the baseline, so a clawback of an empty
+      // balance is known in advance to change nothing and is not run.
+      const live = indices.filter((i) => control !== "clawback" || holdings[i]![target]! > 0n);
+      return { target, control, live };
+    }),
   );
-  const cells = await pool(matrix, async ({ target, control }): Promise<Cell> => {
+  // A cell with no live point still gets one world, to check it equals the baseline.
+  const jobs = matrix.flatMap(({ target, control, live }) =>
+    (live.length ? live : indices.slice(0, 1)).map((at) => ({ target, control, at, live: live.length > 0 })),
+  );
+
+  const results = await pool(jobs, async ({ target, control, at, live }) => {
     const world = await World.create(chain, scenario, binary);
     const run = await world.run({ target, control, at });
-    // Nothing was disturbed, so anything but the baseline is the contract's (or network's) own noise.
-    if (run.controlTx === undefined) assertSameOutcome(`${control} ${target} with no control applied`, baseline, run);
+    const what = `${control} ${target} before "${names[at]}"`;
+    assertSameOutcome(`${what}, steps before the control`, baseline, run, at);
+    const expected = control === "clawback" && live ? holdings[at]![target] : undefined;
+    if (run.clawed !== expected) {
+      throw new ToolError(`${what}: balance differs from the baseline's, so no verdict can be given`);
+    }
+    if (!live) {
+      assertSameOutcome(`${what}, with no control applied`, baseline, run);
+      return { run, judgement: { verdict: "NOT_EXERCISED" as const, harmed: [], stuck: 0n } };
+    }
     const judgement = judge({
       target,
       steps: scenario.steps,
@@ -103,15 +136,34 @@ export async function drill(scenario: Scenario, options: DrillOptions): Promise<
       baseline: baseline.balances,
       final: run.balances,
     });
-    say(`${scenario.name}: ${control} ${target} -> ${judgement.verdict}`);
+    say(`${scenario.name}: ${what} -> ${judgement.verdict}`);
+    return { run, judgement };
+  });
+
+  const cells = matrix.map(({ target, control }): Cell => {
+    const tried = jobs.flatMap((job, i) =>
+      job.target === target && job.control === control
+        ? [{ ...results[i]!.judgement, appliedBefore: names[job.at]!, run: results[i]!.run }]
+        : [],
+    );
+    const { run, appliedBefore, ...judgement } = worst(tried)!;
+    const exercised = judgement.verdict !== "NOT_EXERCISED";
     const accepted = scenario.acceptedRisks.find((r) => r.target === target && r.control === control)?.reason;
-    return { target, control, ...run, ...judgement, ...(accepted !== undefined && { accepted }) };
+    return {
+      target,
+      control,
+      ...run,
+      ...judgement,
+      ...(exercised && { appliedBefore }),
+      points: exercised ? tried.map(({ run: _, ...point }) => point) : [],
+      ...(accepted !== undefined && { accepted }),
+    };
   });
 
   return {
     scenario: scenario.name,
     network: options.network,
-    appliedBefore: scenario.steps[at]!.name,
+    testedPoints: indices.map((i) => names[i]!),
     stepDefs: scenario.steps.map(({ name, signer, benefits }) => ({ name, signer, benefits })),
     baseline,
     cells,
