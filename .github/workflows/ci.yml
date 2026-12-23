@@ -24,7 +24,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: docker run -d --name stellar -p 8000:8000 stellar/quickstart:latest --local --enable rpc,horizon
+      - run: docker run -d --name stellar -p 8000:8000 stellar/quickstart@sha256:f71acf58972277966ca954ae24c8cec4c028b1dd7e0ee2d588d50e099e6ae14c --local --enable rpc,horizon
       - name: Wait for RPC and friendbot
         run: |
           for i in $(seq 1 90); do
