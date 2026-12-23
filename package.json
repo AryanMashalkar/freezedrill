@@ -1,0 +1,38 @@
+{
+  "name": "freezedrill",
+  "version": "0.1.0",
+  "description": "Drill what an issuer freeze or clawback breaks in a Soroban contract",
+  "main": "dist/src/index.js",
+  "scripts": {
+    "build": "tsc",
+    "prepare": "tsc",
+    "demo": "node dist/src/demo.js",
+    "test": "tsc && node --test dist/test/unit/*.test.js",
+    "test:integration": "tsc && node --test dist/test/integration.test.js",
+    "build:contracts": "cd contracts && stellar contract build && cp target/wasm32v1-none/release/batch_payout.wasm target/wasm32v1-none/release/claim_payout.wasm wasm/"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "bin": {
+    "freezedrill": "dist/src/cli.js"
+  },
+  "types": "dist/src/index.d.ts",
+  "files": [
+    "dist/src",
+    "contracts/wasm",
+    "scenarios"
+  ],
+  "overrides": {
+    "axios": "^1.23.0"
+  }
+}
