@@ -1,5 +1,5 @@
 import {
-  BASE_FEE, Keypair, Networks, TransactionBuilder, rpc, scValToNative,
+  Account, BASE_FEE, Keypair, Networks, TransactionBuilder, rpc, scValToNative,
   type Operation, type Transaction, type xdr,
 } from "@stellar/stellar-sdk";
 import { raisedErrors, type RaisedError } from "./errors.js";
@@ -61,7 +61,37 @@ export const onChainFailure = (hash: string) =>
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+/** How long to wait before asking friendbot again; it rate limits (HTTP 429). */
+export function friendbotDelay(attempt: number, status?: number, retryAfter?: string | null): number {
+  if (status !== 429) return 1000 * (attempt + 1);
+  const seconds = Number(retryAfter);
+  return Math.min(60_000, seconds > 0 ? seconds * 1000 : 5000 * 2 ** attempt);
+}
+
+/**
+ * A public RPC is many servers, some a ledger behind. Answers older than our own
+ * last confirmed transaction would show a state from before it, which would look
+ * like a failing step or a wrong balance, so they are asked for again.
+ */
+export async function upToDate<T extends { latestLedger: number }>(
+  atLeast: number,
+  ask: () => Promise<T>,
+  wait = () => sleep(1000),
+): Promise<T> {
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const answer = await ask();
+    if (answer.latestLedger >= atLeast) return answer;
+    await wait();
+  }
+  throw new ToolError(`the RPC server stayed behind ledger ${atLeast}`);
+}
+
 export class Chain {
+  /** Ledger of the newest transaction of ours that was confirmed. */
+  private ledger = 0;
+  /** Last sequence number used by each source, in case the RPC lags behind it. */
+  private readonly sequences = new Map<string, bigint>();
+
   private constructor(
     readonly config: NetworkConfig,
     readonly server: rpc.Server,
@@ -85,28 +115,54 @@ export class Chain {
 
   async friendbot(address: string): Promise<void> {
     let last = "";
-    for (let attempt = 0; attempt < 6; attempt++) {
+    for (let attempt = 0; attempt < 8; attempt++) {
+      let status: number | undefined;
+      let retryAfter: string | null = null;
       try {
         const url = `${this.config.friendbotUrl}?addr=${address}`;
         const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
         if (response.ok) return;
-        last = `HTTP ${response.status} ${(await response.text()).slice(0, 200)}`;
+        status = response.status;
+        retryAfter = response.headers.get("retry-after");
+        const body = await response.text();
+        // An earlier attempt that timed out on our side did go through.
+        if (/already (funded|exist)|op_already_exists/i.test(body)) return;
+        last = `HTTP ${status} ${body.slice(0, 200)}`;
       } catch (error) {
         last = (error as Error).message;
       }
-      await sleep(1000 * (attempt + 1));
+      await sleep(friendbotDelay(attempt, status, retryAfter));
     }
     throw new ToolError(`friendbot could not fund ${address}: ${last}`);
   }
 
+  /** The source account; a just-created one may take a moment to show up. */
+  private async account(source: string): Promise<Account> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const account = await this.server.getAccount(source);
+        const used = this.sequences.get(source);
+        return used !== undefined && used > BigInt(account.sequenceNumber())
+          ? new Account(source, used.toString())
+          : account;
+      } catch (error) {
+        if (attempt === 20) throw new ToolError(`cannot load account ${source}: ${(error as Error).message}`);
+        await sleep(1000);
+      }
+    }
+  }
+
   private async build(source: string, operations: xdr.Operation[] | Operation[]): Promise<Transaction> {
-    const account = await this.server.getAccount(source);
-    const builder = new TransactionBuilder(account, {
+    const builder = new TransactionBuilder(await this.account(source), {
       fee: String(Number(BASE_FEE) * 100),
       networkPassphrase: this.config.passphrase,
     });
     for (const operation of operations as xdr.Operation[]) builder.addOperation(operation);
     return builder.setTimeout(120).build();
+  }
+
+  private simulate(tx: Transaction) {
+    return upToDate(this.ledger, () => this.server.simulateTransaction(tx));
   }
 
   private async send(tx: Transaction): Promise<Submitted> {
@@ -121,6 +177,8 @@ export class Chain {
     }
     const result = await this.server.pollTransaction(sent.hash, { attempts: 60, sleepStrategy: () => 500 });
     if (result.status === "SUCCESS") {
+      this.ledger = Math.max(this.ledger, result.ledger);
+      this.sequences.set(tx.source, BigInt(tx.sequence));
       const events = result.events?.contractEventsXdr?.flat() ?? [];
       return { hash: sent.hash, returnValue: result.returnValue, events };
     }
@@ -141,7 +199,7 @@ export class Chain {
   /** One Soroban operation: simulate, then sign with the source and submit. */
   async soroban(source: Keypair, operation: xdr.Operation): Promise<Submitted> {
     const tx = await this.build(source.publicKey(), [operation]);
-    const simulation = await this.server.simulateTransaction(tx);
+    const simulation = await this.simulate(tx);
     if (rpc.Api.isSimulationError(simulation)) {
       throw new InvocationError(simulation.error, raisedErrors(simulation.events));
     }
@@ -158,7 +216,7 @@ export class Chain {
   /** Read-only call: simulated, never submitted. */
   async read(source: string, operation: xdr.Operation): Promise<unknown> {
     const tx = await this.build(source, [operation]);
-    const simulation = await this.server.simulateTransaction(tx);
+    const simulation = await this.simulate(tx);
     if (rpc.Api.isSimulationError(simulation) || !simulation.result) {
       throw new ToolError(`read call failed: ${"error" in simulation ? simulation.error : "no result"}`);
     }

@@ -42,7 +42,8 @@ export interface DrillOptions {
   onProgress?: (message: string) => void;
 }
 
-const CONCURRENCY = 8;
+/** Public testnet services rate limit, so drill fewer worlds at once there. */
+const CONCURRENCY: Record<NetworkName, number> = { local: 8, testnet: 3 };
 
 export async function loadContract(path: string): Promise<ContractBinary> {
   let wasm: Uint8Array;
@@ -61,12 +62,12 @@ export function exitCodeFor(cells: Pick<Cell, "verdict">[]): 0 | 1 {
   return cells.some((c) => isHarm(c.verdict)) ? 1 : 0;
 }
 
-async function pool<T, R>(items: T[], worker: (item: T) => Promise<R>): Promise<R[]> {
+async function pool<T, R>(concurrency: number, items: T[], worker: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = new Array(items.length);
   let next = 0;
   let failed = false;
   await Promise.all(
-    Array.from({ length: Math.min(CONCURRENCY, items.length) }, async () => {
+    Array.from({ length: Math.min(concurrency, items.length) }, async () => {
       while (!failed && next < items.length) {
         const i = next++;
         results[i] = await worker(items[i]!).catch((error) => {
@@ -114,7 +115,7 @@ export async function drill(scenario: Scenario, options: DrillOptions): Promise<
   say(`${scenario.name}: baseline, twice`);
   /** Balances before each step of the first baseline run. */
   const holdings: Balances[] = [];
-  const [baseline, again] = await pool([true, false], async (trace) => {
+  const [baseline, again] = await pool(2, [true, false], async (trace) => {
     const world = await World.create(chain, scenario, binary);
     return world.run(undefined, trace ? async () => void holdings.push(await world.balances()) : undefined);
   });
@@ -136,7 +137,7 @@ export async function drill(scenario: Scenario, options: DrillOptions): Promise<
     (live.length ? live : indices.slice(0, 1)).map((at) => ({ target, control, at, live: live.length > 0 })),
   );
 
-  const results = await pool(jobs, async ({ target, control, at, live }) => {
+  const results = await pool(CONCURRENCY[options.network], jobs, async ({ target, control, at, live }) => {
     const world = await World.create(chain, scenario, binary);
     const run = await world.run({ target, control, at });
     const what = `${control} ${target} before "${names[at]}"`;

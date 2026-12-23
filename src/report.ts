@@ -94,20 +94,26 @@ export function toJson(report: Report): string {
 
 const escape = (value: string) => value.replaceAll("|", "\\|").replaceAll("\n", " ");
 
-function runSection(title: string, run: Run & { note?: string }): string {
+type Linker = (kind: "account" | "contract" | "tx", id: string) => string;
+
+/** On testnet, addresses and hashes link to a public explorer; a local network has none. */
+const linker = (network: Report["network"]): Linker => (kind, id) =>
+  network === "testnet" ? `[\`${id}\`](https://stellar.expert/explorer/testnet/${kind}/${id})` : `\`${id}\``;
+
+function runSection(link: Linker, title: string, run: Run & { note?: string }): string {
   const balances = Object.entries(formatBalances(run.balances)).map(([k, v]) => `${k} ${v}`).join(", ");
   return [
     `### ${title}`,
     "",
-    `- issuer: \`${run.issuer}\``,
-    `- asset contract: \`${run.assetContract}\``,
-    `- contract under test: \`${run.contractId}\``,
-    ...Object.entries(run.parties).map(([name, address]) => `- party ${name}: \`${address}\``),
-    ...run.setupTxs.map((tx) => `- setup tx: \`${tx}\``),
-    ...(run.controlTx ? [`- control tx: \`${run.controlTx}\``] : []),
+    `- issuer: ${link("account", run.issuer)}`,
+    `- asset contract: ${link("contract", run.assetContract)}`,
+    `- contract under test: ${link("contract", run.contractId)}`,
+    ...Object.entries(run.parties).map(([name, address]) => `- party ${name}: ${link("account", address)}`),
+    ...run.setupTxs.map((tx) => `- setup tx: ${link("tx", tx)}`),
+    ...(run.controlTx ? [`- control tx: ${link("tx", run.controlTx)}`] : []),
     ...(run.note ? [`- ${run.note}`] : []),
     ...run.steps.map((s) => {
-      const tx = s.txHash ? ` tx \`${s.txHash}\`` : " (failed in simulation, no transaction)";
+      const tx = s.txHash ? ` tx ${link("tx", s.txHash)}` : " (failed in simulation, no transaction)";
       return `- ${s.name}: ${s.ok ? "ok" : `FAILED, ${s.error}`}${tx}`;
     }),
     `- final balances: ${balances}`,
@@ -116,6 +122,7 @@ function runSection(title: string, run: Run & { note?: string }): string {
 }
 
 export function toMarkdown(report: Report): string {
+  const link = linker(report.network);
   return [
     `# FreezeDrill: ${report.scenario}`,
     "",
@@ -132,13 +139,13 @@ export function toMarkdown(report: Report): string {
     "",
     "## Runs",
     "",
-    runSection("baseline", report.baseline),
+    runSection(link, "baseline", report.baseline),
     ...report.cells.map((c) => {
       const note =
         c.verdict === "NOT_EXERCISED"
           ? "no control applied: the target held no tokens at any tested point, so there was nothing to claw back"
           : `every point: ${c.points.map((p) => `before ${p.appliedBefore}: ${p.verdict}`).join("; ")}`;
-      return runSection(cellName(c), { ...c, note });
+      return runSection(link, cellName(c), { ...c, note });
     }),
   ].join("\n");
 }

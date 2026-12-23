@@ -33,4 +33,5 @@ test("JSON and Markdown list party and contract addresses", () => {
   assert.equal(json.baseline.contractId, "CTEST");
   assert.match(toMarkdown(report), /party alice: `GALICE`/);
   assert.match(toMarkdown(report), /contract under test: `CTEST`/);
+  assert.match(toMarkdown({ ...report, network: "testnet" }), /\(https:\/\/stellar\.expert\/explorer\/testnet\/contract\/CTEST\)/);
 });

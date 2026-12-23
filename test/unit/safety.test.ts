@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { Networks } from "@stellar/stellar-sdk";
 import { assetRefusal, decodeError } from "../../src/errors.js";
 import { describeFlags, inspect, parseAsset } from "../../src/inspect.js";
-import { Chain, NETWORKS, assertNotMainnet } from "../../src/network.js";
+import { Chain, NETWORKS, assertNotMainnet, friendbotDelay, upToDate } from "../../src/network.js";
 
 test("refuses the mainnet passphrase", async () => {
   assert.throws(() => assertNotMainnet(Networks.PUBLIC), /mainnet/);
@@ -47,6 +47,20 @@ test("a caught asset error is not blamed for the contract's own error of the sam
   assert.match(decodeError(raw, propagated, context), /^asset contract BalanceDeauthorizedError/);
   // A trap after a caught refusal is a trap.
   assert.match(decodeError("HostError: Error(WasmVm, InvalidAction)", spoof, context), /contract trapped/);
+});
+
+test("backs off when friendbot rate limits", () => {
+  assert.equal(friendbotDelay(0, 500), 1000);
+  assert.equal(friendbotDelay(0, 429), 5000);
+  assert.equal(friendbotDelay(1, 429, "12"), 12_000);
+  assert.equal(friendbotDelay(9, 429), 60_000);
+});
+
+test("an RPC answer older than our last transaction is asked for again", async () => {
+  const ledgers = [4, 4, 5];
+  const answer = await upToDate(5, async () => ({ latestLedger: ledgers.shift()! }), async () => {});
+  assert.equal(answer.latestLedger, 5);
+  await assert.rejects(upToDate(5, async () => ({ latestLedger: 1 }), async () => {}), /stayed behind/);
 });
 
 test("parses CODE:ISSUER and explains flags", () => {
