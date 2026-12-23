@@ -1,0 +1,119 @@
+#![no_std]
+//! Deliberately awkward behaviour for FreezeDrill's integration tests. Not a sample.
+
+use soroban_sdk::{
+    contract, contracterror, contractimpl, contracttype, token, vec, Address, Env, Vec,
+};
+
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[repr(u32)]
+pub enum Error {
+    NothingToClaim = 1,
+    NotRegistered = 2,
+}
+
+#[contracttype]
+enum Key {
+    Token,
+    Payer,
+    Recipients,
+    Registered,
+    Paid(Address),
+}
+
+const SHARE: i128 = 100_000_000; // 10 tokens
+
+fn token_client(env: &Env) -> token::Client<'_> {
+    token::Client::new(env, &env.storage().instance().get(&Key::Token).unwrap())
+}
+
+fn recipients(env: &Env) -> Vec<Address> {
+    env.storage().instance().get(&Key::Recipients).unwrap()
+}
+
+#[contract]
+pub struct Fixtures;
+
+#[contractimpl]
+impl Fixtures {
+    pub fn __constructor(env: Env, token: Address, payer: Address, recipients: Vec<Address>) {
+        let store = env.storage().instance();
+        store.set(&Key::Token, &token);
+        store.set(&Key::Payer, &payer);
+        store.set(&Key::Recipients, &recipients);
+    }
+
+    pub fn fund(env: Env) {
+        let payer: Address = env.storage().instance().get(&Key::Payer).unwrap();
+        payer.require_auth();
+        let total = SHARE * recipients(&env).len() as i128;
+        token_client(&env).transfer(&payer, &env.current_contract_address(), &total);
+    }
+
+    /// Nondeterministic footprint: a random recipient takes everything.
+    pub fn draw(env: Env) {
+        let to = recipients(&env);
+        let winner = to.get(env.prng().gen_range::<u64>(0..to.len() as u64) as u32).unwrap();
+        let me = env.current_contract_address();
+        let token = token_client(&env);
+        token.transfer(&me, &winner, &token.balance(&me));
+    }
+
+    /// Nondeterministic amounts with a fixed footprint: succeeds on chain.
+    pub fn split(env: Env) {
+        let amount = 1 + env.prng().gen_range::<u64>(0..SHARE as u64) as i128;
+        let to = recipients(&env).get(0).unwrap();
+        token_client(&env).transfer(&env.current_contract_address(), &to, &amount);
+    }
+
+    /// Skips recipients that are frozen now; `pay` later pays the rest in one transaction.
+    pub fn register(env: Env) {
+        let store = env.storage().instance();
+        let payer: Address = store.get(&Key::Payer).unwrap();
+        payer.require_auth();
+        let asset: Address = store.get(&Key::Token).unwrap();
+        let asset = token::StellarAssetClient::new(&env, &asset);
+        let mut registered = vec![&env];
+        for to in recipients(&env).iter() {
+            if asset.authorized(&to) {
+                registered.push_back(to);
+            }
+        }
+        store.set(&Key::Registered, &registered);
+        let total = SHARE * registered.len() as i128;
+        token_client(&env).transfer(&payer, &env.current_contract_address(), &total);
+    }
+
+    pub fn pay(env: Env) -> Result<(), Error> {
+        let registered: Vec<Address> = env
+            .storage()
+            .instance()
+            .get(&Key::Registered)
+            .ok_or(Error::NotRegistered)?;
+        for to in registered.iter() {
+            token_client(&env).transfer(&env.current_contract_address(), &to, &SHARE);
+        }
+        Ok(())
+    }
+
+    /// Pays everyone at once...
+    pub fn distribute(env: Env) {
+        for to in recipients(&env).iter() {
+            env.storage().instance().set(&Key::Paid(to.clone()), &true);
+            token_client(&env).transfer(&env.current_contract_address(), &to, &SHARE);
+        }
+    }
+
+    /// ...with a way out for one recipient if that fails.
+    pub fn claim(env: Env, to: Address) -> Result<(), Error> {
+        to.require_auth();
+        let paid = Key::Paid(to.clone());
+        if env.storage().instance().has(&paid) || !recipients(&env).contains(&to) {
+            return Err(Error::NothingToClaim);
+        }
+        env.storage().instance().set(&paid, &true);
+        token_client(&env).transfer(&env.current_contract_address(), &to, &SHARE);
+        Ok(())
+    }
+}

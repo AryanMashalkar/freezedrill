@@ -5,7 +5,8 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { drill } from "../src/engine.js";
 import { inspect } from "../src/inspect.js";
-import { loadScenario, toStroops } from "../src/scenario.js";
+import { ToolError } from "../src/network.js";
+import { loadScenario, parseScenario, toStroops } from "../src/scenario.js";
 
 const root = new URL("../../", import.meta.url);
 const scenario = (name: string) => loadScenario(fileURLToPath(new URL(`scenarios/${name}.json`, root)));
@@ -15,6 +16,65 @@ const untouched = { "freeze payer": "NO_EFFECT", "clawback payer": "NOT_EXERCISE
 const contractCells = { "freeze contract": "INHERENT", "clawback contract": "INHERENT" };
 const each = (verdict: string, control: string) =>
   Object.fromEntries(["alice", "bob", "carol"].map((p) => [`${control} ${p}`, verdict]));
+
+/** A scenario on test/fixtures/drill_fixtures.wasm; recipients are alice, bob and carol. */
+function fixture(setup: string[], steps: { name: string; call: string; signer?: string; optional?: boolean }[]) {
+  const parsed = parseScenario({
+    name: "fixture",
+    asset: { revocable: true, clawback: true },
+    parties: ["payer", "alice", "bob", "carol"],
+    mint: { payer: "100" },
+    contract: { wasm: "x", constructor: ["@asset", "@payer", ["@alice", "@bob", "@carol"]] },
+    setup: setup.map((call) => ({ call, signer: "payer" })),
+    steps: steps.map(({ signer = "payer", ...step }) => ({
+      ...step,
+      signer,
+      args: step.call === "claim" ? [`@${signer}`] : [],
+      benefits: step.call === "claim" ? [signer] : ["alice", "bob", "carol"],
+    })),
+  });
+  parsed.contract.wasm = fileURLToPath(new URL("test/fixtures/drill_fixtures.wasm", root));
+  return parsed;
+}
+
+test("a random recipient is a tool error, never a verdict", async () => {
+  const lottery = fixture(["fund"], [{ name: "draw", call: "draw" }]);
+  await assert.rejects(drill(lottery, { network: "local" }), (error: Error) => {
+    assert.ok(error instanceof ToolError);
+    assert.match(error.message, /failed on chain after it simulated successfully|not deterministic/);
+    return true;
+  });
+});
+
+test("a random amount is caught by running the baseline twice", async () => {
+  const split = fixture(["fund"], [{ name: "split", call: "split" }]);
+  await assert.rejects(drill(split, { network: "local" }), /baseline run twice: not deterministic/);
+});
+
+test("harm that only shows at a later step is found and named", async () => {
+  const scenario = fixture([], [{ name: "register", call: "register" }, { name: "pay", call: "pay" }]);
+  const report = await drill(scenario, { network: "local" });
+  const alice = report.cells.find((c) => c.target === "alice" && c.control === "freeze")!;
+  assert.equal(alice.verdict, "FUNDS_STUCK");
+  assert.equal(alice.appliedBefore, "pay");
+  assert.deepEqual(alice.points.map((p) => p.verdict), ["CONTAINED", "FUNDS_STUCK"]);
+  assert.equal(report.exitCode, 1);
+  const early = await drill(scenario, { network: "local", at: "register" });
+  assert.equal(early.cells.find((c) => c.target === "alice" && c.control === "freeze")!.verdict, "CONTAINED");
+});
+
+test("a fallback claim rescues the others when the batch payment fails", async () => {
+  const claims = ["alice", "bob", "carol"].map((signer) => ({ name: `${signer} claims`, call: "claim", signer, optional: true }));
+  const distribute = { name: "distribute", call: "distribute", optional: true };
+  const freezeBob = async (steps: Parameters<typeof fixture>[1]) => {
+    const report = await drill(fixture(["fund"], steps), { network: "local", at: "distribute" });
+    return report.cells.find((c) => c.target === "bob" && c.control === "freeze")!;
+  };
+  const rescued = await freezeBob([distribute, ...claims]);
+  assert.equal(rescued.verdict, "CONTAINED");
+  assert.deepEqual(rescued.harmed, []);
+  assert.equal((await freezeBob([distribute])).verdict, "FUNDS_STUCK");
+});
 
 test("batch-payout: one frozen recipient strands everyone else's money", async () => {
   const report = await drill(await scenario("batch-payout"), { network: "local" });
