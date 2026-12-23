@@ -18,7 +18,7 @@ export interface ContractBinary {
 export interface StepResult {
   name: string;
   ok: boolean;
-  /** Absent when the call failed in simulation: nothing was submitted. */
+  /** Absent when the call failed: it was rejected in simulation, so nothing was submitted. */
   txHash?: string;
   error?: string;
 }
@@ -139,7 +139,7 @@ export class World {
         contract: this.contractId,
         contractErrors: this.binary.errors,
       });
-      throw new InvocationError(decoded, error.errors, error.txHash);
+      throw new InvocationError(decoded, error.errors);
     }
   }
 
@@ -179,7 +179,7 @@ export class World {
         steps.push({ name: step.name, ok: true, txHash: await this.invoke(step) });
       } catch (error) {
         if (!(error instanceof InvocationError)) throw error;
-        steps.push({ name: step.name, ok: false, error: error.message, ...(error.txHash && { txHash: error.txHash }) });
+        steps.push({ name: step.name, ok: false, error: error.message });
       }
     }
 

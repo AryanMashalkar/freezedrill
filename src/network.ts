@@ -42,7 +42,6 @@ export class InvocationError extends Error {
   constructor(
     message: string,
     readonly errors: RaisedError[] = [],
-    readonly txHash?: string,
   ) {
     super(message);
   }
@@ -52,6 +51,10 @@ export interface Submitted {
   hash: string;
   returnValue: xdr.ScVal | undefined;
 }
+
+export const onChainFailure = (hash: string) =>
+  `transaction ${hash} failed on chain after it simulated successfully ` +
+  "(footprint or resource mismatch, or a nondeterministic contract); no verdict can be given";
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -114,10 +117,10 @@ export class Chain {
     }
     const result = await this.server.pollTransaction(sent.hash, { attempts: 60, sleepStrategy: () => 500 });
     if (result.status === "SUCCESS") return { hash: sent.hash, returnValue: result.returnValue };
-    if (result.status === "FAILED") {
-      const events = result.diagnosticEventsXdr ?? [];
-      throw new InvocationError("transaction failed on chain", raisedErrors(events), sent.hash);
-    }
+    // Every transaction here was built from a simulation that succeeded (or is a
+    // classic setup transaction), so a failure now says nothing about the control
+    // being drilled: footprint or resource mismatch, or a nondeterministic contract.
+    if (result.status === "FAILED") throw new ToolError(onChainFailure(sent.hash));
     throw new ToolError(`transaction ${sent.hash} not confirmed in time`);
   }
 

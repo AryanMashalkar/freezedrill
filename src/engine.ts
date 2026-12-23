@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { contract } from "@stellar/stellar-sdk";
+import { assertSameOutcome } from "./determinism.js";
 import { Chain, NETWORKS, ToolError, type NetworkName } from "./network.js";
 import { CONTRACT, controlsFor, type Control, type Scenario } from "./scenario.js";
 import { judge, type Judgement } from "./verdict.js";
@@ -80,8 +81,10 @@ export async function drill(scenario: Scenario, options: DrillOptions): Promise<
   const binary = await loadContract(scenario.contract.wasm);
   const chain = await Chain.connect(NETWORKS[options.network]);
 
-  say(`${scenario.name}: baseline`);
-  const baseline = await (await World.create(chain, scenario, binary)).run();
+  say(`${scenario.name}: baseline, twice`);
+  const [baseline, again] = await pool([0, 1], async () => (await World.create(chain, scenario, binary)).run());
+  if (!baseline || !again) throw new ToolError("baseline did not run");
+  assertSameOutcome("baseline run twice", baseline, again);
   const broken = baseline.steps.find((s) => !s.ok);
   if (broken) throw new ToolError(`baseline failed at step "${broken.name}": ${broken.error}`);
 
@@ -91,6 +94,8 @@ export async function drill(scenario: Scenario, options: DrillOptions): Promise<
   const cells = await pool(matrix, async ({ target, control }): Promise<Cell> => {
     const world = await World.create(chain, scenario, binary);
     const run = await world.run({ target, control, at });
+    // Nothing was disturbed, so anything but the baseline is the contract's (or network's) own noise.
+    if (run.controlTx === undefined) assertSameOutcome(`${control} ${target} with no control applied`, baseline, run);
     const judgement = judge({
       target,
       steps: scenario.steps,
