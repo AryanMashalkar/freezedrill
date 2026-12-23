@@ -8,19 +8,28 @@ export const CONTRACT = "contract";
 const MAX_PARTIES = 19;
 
 export type Arg =
-  | string // "@party", "@asset" or "@contract"
+  | string // "@party", "@asset", "@contract", or "$name" of an earlier setup result
   | { amount: string } // token units, sent as i128 stroops
   | { i128: string }
+  | { i64: string }
+  | { u64: string }
   | { u32: number }
   | { bool: boolean }
   | { symbol: string }
   | { string: string }
-  | Arg[];
+  | { bytes: string } // hex
+  | { void: true } // Option::None or ()
+  | { map: [Arg, Arg][] }
+  | { struct: Record<string, Arg> }
+  | { enum: string | [string, ...Arg[]] } // contract enum variant; integer enums are {"u32": n}
+  | Arg[]; // Vec or tuple
 
 export interface Call {
   call: string;
   signer: string;
   args: Arg[];
+  /** Setup only: name under which later calls can pass what this one returned. */
+  as?: string;
 }
 
 export interface Step extends Call {
@@ -119,27 +128,61 @@ export function parseScenario(input: unknown): Scenario {
     return name;
   };
 
+  /** Names setup calls have saved results under, so far. */
+  const saved: string[] = [];
+  const INTEGERS = { i128: [-(2n ** 127n), 2n ** 127n], i64: [-(2n ** 63n), 2n ** 63n], u64: [0n, 2n ** 64n] } as const;
+  const TYPES = ["amount", "i128", "i64", "u64", "u32", "bool", "void", "symbol", "string", "bytes", "map", "struct", "enum"];
+
   const checkArg = (value: unknown, path: string, inConstructor: boolean): Arg => {
-    if (Array.isArray(value)) return value.map((v, i) => checkArg(v, `${path}[${i}]`, inConstructor));
+    const inner = (v: unknown, at: string) => checkArg(v, at, inConstructor);
+    if (Array.isArray(value)) return value.map((v, i) => inner(v, `${path}[${i}]`));
     if (typeof value === "string") {
-      const name = value.startsWith("@") ? value.slice(1) : undefined;
-      if (name === undefined) fail(path, `"${value}" is not a reference; use "@name" or {"string": "..."}`);
+      const name = value.slice(1);
+      if (value.startsWith("$")) {
+        if (!saved.includes(name)) fail(path, `"${value}": no earlier setup call saved a result as "${name}"`);
+        return value;
+      }
+      if (!value.startsWith("@")) fail(path, `"${value}" is not a reference; use "@name" or {"string": "..."}`);
       if (name === CONTRACT && inConstructor) fail(path, "@contract does not exist yet in the constructor");
       if (name !== CONTRACT && name !== "asset" && !parties.includes(name)) fail(path, `unknown reference "${value}"`);
       return value;
     }
-    const entry = object(value, path, ["amount", "i128", "u32", "bool", "symbol", "string"]);
+    const entry = object(value, path, TYPES);
     if (Object.keys(entry).length !== 1) fail(path, "a typed value needs exactly one key");
     const [type, v] = Object.entries(entry)[0]!;
-    if (type === "amount") toStroops(text(v, `${path}.amount`));
-    else if (type === "i128" && !(typeof v === "string" && /^-?\d+$/.test(v))) fail(path, "i128 must be an integer string");
-    else if (type === "u32" && !(Number.isInteger(v) && (v as number) >= 0 && (v as number) < 2 ** 32)) fail(path, "u32 out of range");
-    else if (type === "bool") bool(v, `${path}.bool`);
-    else if (type === "symbol" || type === "string") text(v, `${path}.${type}`);
+    const at = `${path}.${type}`;
+    if (type === "amount") toStroops(text(v, at));
+    else if (type === "i128" || type === "i64" || type === "u64") {
+      const [min, end] = INTEGERS[type];
+      if (!(typeof v === "string" && /^-?\d+$/.test(v))) fail(path, `${type} must be an integer string`);
+      if (BigInt(v) < min || BigInt(v) >= end) fail(path, `${type} out of range`);
+    } else if (type === "u32") {
+      if (!(Number.isInteger(v) && (v as number) >= 0 && (v as number) < 2 ** 32)) fail(path, "u32 out of range");
+    } else if (type === "bool") bool(v, at);
+    else if (type === "void") {
+      if (v !== true) fail(at, 'write {"void": true}');
+    } else if (type === "symbol" || type === "string") text(v, at);
+    else if (type === "bytes") {
+      if (!(typeof v === "string" && /^([0-9a-f]{2})*$/i.test(v))) fail(path, "bytes must be a hex string");
+    } else if (type === "map") {
+      array(v, at).forEach((pair, i) => {
+        if (array(pair, `${at}[${i}]`).length !== 2) fail(`${at}[${i}]`, "must be a [key, value] pair");
+        (pair as unknown[]).forEach((part, j) => inner(part, `${at}[${i}][${j}]`));
+      });
+    } else if (type === "struct") {
+      const fields = object(v, at, Object.keys(v as object));
+      for (const [field, part] of Object.entries(fields)) inner(part, `${at}.${field}`);
+    } else if (Array.isArray(v)) {
+      text(v[0], `${at}[0]`);
+      v.slice(1).forEach((part, i) => inner(part, `${at}[${i + 1}]`));
+    } else text(v, at);
     return entry as Arg;
   };
   const args = (value: unknown, path: string, inConstructor = false): Arg[] =>
     array(value ?? [], path).map((v, i) => checkArg(v, `${path}[${i}]`, inConstructor));
+  // Parsed first: the constructor runs before any setup result exists.
+  const contract = object(root.contract, "contract", ["wasm", "constructor"]);
+  const constructorArgs = args(contract.constructor, "contract.constructor", true);
 
   const mintInput = object(root.mint ?? {}, "mint", parties);
   const mint: Record<string, string> = {};
@@ -148,16 +191,22 @@ export function parseScenario(input: unknown): Scenario {
     if (toStroops(mint[name]) === 0n) fail(`mint.${name}`, "must be greater than zero");
   }
 
-  const contract = object(root.contract, "contract", ["wasm", "constructor"]);
-
   const call = (value: Record<string, unknown>, path: string): Call => ({
     call: text(value.call, `${path}.call`),
     signer: party(value.signer, `${path}.signer`),
     args: args(value.args, `${path}.args`),
   });
-  const setup = array(root.setup ?? [], "setup").map((v, i) =>
-    call(object(v, `setup[${i}]`, ["call", "signer", "args"]), `setup[${i}]`),
-  );
+  const setup = array(root.setup ?? [], "setup").map((v, i): Call => {
+    const path = `setup[${i}]`;
+    const entry = object(v, path, ["call", "signer", "args", "as"]);
+    const parsed = call(entry, path);
+    if (entry.as === undefined) return parsed;
+    const name = text(entry.as, `${path}.as`);
+    if (!/^[a-z][a-z0-9_-]*$/i.test(name)) fail(`${path}.as`, "use letters, digits, _ or -");
+    if (saved.includes(name)) fail(`${path}.as`, `duplicate result name "${name}"`);
+    saved.push(name);
+    return { ...parsed, as: name };
+  });
   const steps = array(root.steps, "steps").map((v, i): Step => {
     const path = `steps[${i}]`;
     const entry = object(v, path, ["name", "call", "signer", "args", "benefits", "optional"]);
@@ -178,7 +227,7 @@ export function parseScenario(input: unknown): Scenario {
     mint,
     contract: {
       wasm: text(contract.wasm, "contract.wasm"),
-      constructor: args(contract.constructor, "contract.constructor", true),
+      constructor: constructorArgs,
     },
     setup,
     steps,

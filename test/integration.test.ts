@@ -105,6 +105,20 @@ test("a contract's own Error(#11) after try_transfer is not blamed on the asset"
   }
 });
 
+test("a struct returned by setup, an enum, a map and an option reach the contract", async () => {
+  const receipt = fixture([], [{ name: "redeem", call: "redeem", signer: "alice" }]);
+  receipt.mint = { alice: "10" };
+  receipt.setup = [{ call: "open", signer: "alice", args: ["@alice", { amount: "10" }], as: "receipt" }];
+  receipt.steps[0]!.args = [
+    "$receipt",
+    { enum: ["UpTo", { u32: 3 }] },
+    { map: [[{ u64: "2" }, { i64: "2" }], [{ u64: "1" }, { i64: "-1" }]] },
+    { void: true },
+  ];
+  const report = await drill(receipt, { network: "local" });
+  assert.equal(report.baseline.steps[0]!.ok, true);
+});
+
 test("batch-payout: one frozen recipient strands everyone else's money", async () => {
   const report = await drill(await scenario("batch-payout"), { network: "local" });
   assert.deepEqual(verdicts(report.cells), {

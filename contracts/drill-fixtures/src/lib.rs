@@ -2,7 +2,7 @@
 //! Deliberately awkward behaviour for FreezeDrill's integration tests. Not a sample.
 
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, panic_with_error, token, vec, Address, Env, Vec,
+    contract, contracterror, contractimpl, contracttype, panic_with_error, token, vec, Address, BytesN, Env, Map, Vec,
 };
 
 #[contracterror]
@@ -22,6 +22,20 @@ enum Key {
     Recipients,
     Registered,
     Paid(Address),
+}
+
+#[contracttype]
+pub struct Receipt {
+    pub id: u64,
+    pub owner: Address,
+    pub tag: BytesN<4>,
+}
+
+#[contracttype]
+#[derive(PartialEq)]
+pub enum Kind {
+    Any,
+    UpTo(u32),
 }
 
 const SHARE: i128 = 100_000_000; // 10 tokens
@@ -131,6 +145,26 @@ impl Fixtures {
         let token = token_client(&env);
         token.transfer(&from, &me, &amount);
         token.transfer(&me, &to, &amount);
+    }
+
+    /// Returns a receipt that `redeem` wants back, to exercise argument types.
+    pub fn open(env: Env, from: Address, amount: i128) -> Receipt {
+        Self::deposit(env.clone(), from.clone(), amount);
+        Receipt { id: 7, owner: from, tag: BytesN::from_array(&env, &[0xab; 4]) }
+    }
+
+    pub fn redeem(
+        env: Env,
+        receipt: Receipt,
+        kind: Kind,
+        limits: Map<u64, i64>,
+        note: Option<u32>,
+    ) {
+        receipt.owner.require_auth();
+        assert!(receipt.id == 7 && receipt.tag == BytesN::from_array(&env, &[0xab; 4]));
+        assert!(kind == Kind::UpTo(3) && limits.get(1) == Some(-1) && limits.get(2) == Some(2));
+        assert!(note.is_none());
+        token_client(&env).transfer(&env.current_contract_address(), &receipt.owner, &SHARE);
     }
 
     /// Catches the asset contract's refusal, then fails with its own error #11.

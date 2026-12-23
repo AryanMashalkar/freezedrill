@@ -1,12 +1,13 @@
 import { randomBytes } from "node:crypto";
 import {
   Address, Asset, AuthClawbackEnabledFlag, AuthRevocableFlag, Keypair, Operation,
-  hash, nativeToScVal, xdr, type AuthFlag,
+  hash, nativeToScVal, type AuthFlag, type xdr,
 } from "@stellar/stellar-sdk";
+import { toScVal } from "./args.js";
 import { assetRefusal, decodeError } from "./errors.js";
 import { assetFlows, type Flow } from "./flows.js";
 import { Chain, InvocationError, ToolError } from "./network.js";
-import { CONTRACT, fromStroops, toStroops, type Arg, type Call, type Control, type Scenario } from "./scenario.js";
+import { CONTRACT, fromStroops, type Arg, type Call, type Control, type Scenario } from "./scenario.js";
 import type { Balances } from "./verdict.js";
 
 const ASSET_CODE = "DRILL";
@@ -52,6 +53,9 @@ export interface Run {
 
 /** A brand-new issuer, asset, funded parties and contract instance. */
 export class World {
+  /** What setup calls returned, by the name they saved it as. */
+  private readonly results = new Map<string, xdr.ScVal>();
+
   private constructor(
     private readonly chain: Chain,
     private readonly scenario: Scenario,
@@ -125,29 +129,26 @@ export class World {
   }
 
   private toScVal(arg: Arg): xdr.ScVal {
-    if (Array.isArray(arg)) return xdr.ScVal.scvVec(arg.map((a) => this.toScVal(a)));
-    if (typeof arg === "string") return new Address(this.address(arg.slice(1))).toScVal();
-    if ("amount" in arg) return nativeToScVal(toStroops(arg.amount), { type: "i128" });
-    if ("i128" in arg) return nativeToScVal(BigInt(arg.i128), { type: "i128" });
-    if ("u32" in arg) return nativeToScVal(arg.u32, { type: "u32" });
-    if ("bool" in arg) return nativeToScVal(arg.bool);
-    if ("symbol" in arg) return nativeToScVal(arg.symbol, { type: "symbol" });
-    return nativeToScVal(arg.string, { type: "string" });
+    return toScVal(arg, {
+      address: (name) => this.address(name),
+      result: (name) => this.results.get(name)!,
+    });
   }
 
   private assetCall(fn: string, args: xdr.ScVal[]): xdr.Operation {
     return Operation.invokeContractFunction({ contract: this.assetContract, function: fn, args });
   }
 
-  private async invoke(call: Call): Promise<{ txHash: string; flows: Flow[] }> {
+  private async invoke(call: Call): Promise<{ txHash: string; flows: Flow[]; returned: xdr.ScVal }> {
     const operation = Operation.invokeContractFunction({
       contract: this.contractId,
       function: call.call,
       args: call.args.map((a) => this.toScVal(a)),
     });
     try {
-      const { hash: txHash, events } = await this.chain.soroban(this.parties.get(call.signer)!, operation);
-      return { txHash, flows: assetFlows(events, this.assetContract, (address) => this.nameOf(address)) };
+      const { hash: txHash, events, returnValue } = await this.chain.soroban(this.parties.get(call.signer)!, operation);
+      const flows = assetFlows(events, this.assetContract, (address) => this.nameOf(address));
+      return { txHash, flows, returned: returnValue! };
     } catch (error) {
       if (!(error instanceof InvocationError)) throw error;
       const decoded = decodeError(error.message, error.errors, {
@@ -186,7 +187,9 @@ export class World {
     const setupTxs: string[] = [];
     for (const [i, call] of this.scenario.setup.entries()) {
       try {
-        setupTxs.push((await this.invoke(call)).txHash);
+        const { txHash, returned } = await this.invoke(call);
+        setupTxs.push(txHash);
+        if (call.as !== undefined) this.results.set(call.as, returned);
       } catch (error) {
         if (!(error instanceof InvocationError)) throw error;
         throw new ToolError(`setup[${i}] (${call.call}) failed: ${error.message}`);
@@ -199,7 +202,8 @@ export class World {
       await beforeStep?.();
       if (disturbance?.at === i) applied = await this.apply(disturbance);
       try {
-        steps.push({ name: step.name, ok: true, ...(await this.invoke(step)) });
+        const { txHash, flows } = await this.invoke(step);
+        steps.push({ name: step.name, ok: true, txHash, flows });
       } catch (error) {
         if (!(error instanceof InvocationError)) throw error;
         const { message, assetError } = error;
