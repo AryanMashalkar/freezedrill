@@ -1,0 +1,24 @@
+{
+  "name": "timelock",
+  "asset": { "revocable": true, "clawback": true },
+  "parties": ["payer", "bob", "carol"],
+  "mint": { "payer": "100" },
+  "contract": { "wasm": "../contracts/wasm/timelock.wasm" },
+  "steps": [
+    {
+      "name": "payer deposits",
+      "call": "deposit",
+      "signer": "payer",
+      "args": [
+        "@payer",
+        "@asset",
+        { "amount": "100" },
+        ["@bob", "@carol"],
+        { "struct": { "kind": { "enum": "Before" }, "timestamp": { "u64": "4102444800" } } }
+      ],
+      "benefits": ["bob"]
+    },
+    { "name": "bob claims", "call": "claim", "signer": "bob", "args": ["@bob"], "benefits": ["bob"], "optional": true },
+    { "name": "carol claims instead", "call": "claim", "signer": "carol", "args": ["@carol"], "benefits": ["carol"], "optional": true }
+  ]
+}

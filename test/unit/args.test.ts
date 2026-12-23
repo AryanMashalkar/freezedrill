@@ -56,3 +56,9 @@ test("rejects values that do not fit their type", () => {
   ];
   for (const [arg, message] of bad) assert.throws(() => parseScenario(scenario([make], [arg])), message);
 });
+
+test("a contract without a constructor needs no constructor field", () => {
+  const input = { ...scenario([make]), contract: { wasm: "x.wasm" } };
+  assert.deepEqual(parseScenario(input).contract.constructor, []);
+  assert.throws(() => parseScenario(scenario([make], [{ struct: null }])), /must be an object/);
+});

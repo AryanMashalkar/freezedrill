@@ -9,7 +9,7 @@
     "demo": "node dist/src/demo.js",
     "test": "tsc && node --test dist/test/unit/*.test.js",
     "test:integration": "tsc && node --test dist/test/integration.test.js",
-    "build:contracts": "cd contracts && stellar contract build && cp target/wasm32v1-none/release/batch_payout.wasm target/wasm32v1-none/release/claim_payout.wasm wasm/",
+    "build:contracts": "cd contracts && stellar contract build && cp target/wasm32v1-none/release/batch_payout.wasm target/wasm32v1-none/release/claim_payout.wasm wasm/ && cd third-party/timelock && stellar contract build && cp target/wasm32v1-none/release/soroban_timelock_contract.wasm ../../wasm/timelock.wasm",
     "build:fixtures": "cd contracts && stellar contract build --package drill-fixtures && cp target/wasm32v1-none/release/drill_fixtures.wasm ../test/fixtures/"
   },
   "license": "MIT",

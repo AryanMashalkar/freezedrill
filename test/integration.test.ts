@@ -158,6 +158,17 @@ test("claim-payout with funding listed as a step still passes, and says what is 
   assert.equal(report.exitCode, 0);
 });
 
+test("third-party timelock: no avoidable harm, and the second claimant covers a frozen first", async () => {
+  const report = await drill(await scenario("timelock"), { network: "local" });
+  assert.deepEqual(verdicts(report.cells), {
+    "freeze contract": "INHERENT", "clawback contract": "INHERENT",
+    "freeze payer": "INHERENT", "clawback payer": "INHERENT",
+    "freeze bob": "CONTAINED", "clawback bob": "CONTAINED",
+    "freeze carol": "NO_EFFECT", "clawback carol": "NOT_EXERCISED",
+  });
+  assert.equal(report.exitCode, 0);
+});
+
 test("--at narrows to one point", async () => {
   const report = await drill(await scenario("claim-payout"), { network: "local", at: "carol claims" });
   assert.deepEqual(report.testedPoints, ["carol claims"]);

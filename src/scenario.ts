@@ -170,7 +170,7 @@ export function parseScenario(input: unknown): Scenario {
         (pair as unknown[]).forEach((part, j) => inner(part, `${at}[${i}][${j}]`));
       });
     } else if (type === "struct") {
-      const fields = object(v, at, Object.keys(v as object));
+      const fields = object(v, at, Object.keys(Object(v)));
       for (const [field, part] of Object.entries(fields)) inner(part, `${at}.${field}`);
     } else if (Array.isArray(v)) {
       text(v[0], `${at}[0]`);
@@ -182,7 +182,12 @@ export function parseScenario(input: unknown): Scenario {
     array(value ?? [], path).map((v, i) => checkArg(v, `${path}[${i}]`, inConstructor));
   // Parsed first: the constructor runs before any setup result exists.
   const contract = object(root.contract, "contract", ["wasm", "constructor"]);
-  const constructorArgs = args(contract.constructor, "contract.constructor", true);
+  // hasOwn: every object inherits a `constructor`.
+  const constructorArgs = args(
+    Object.hasOwn(contract, "constructor") ? contract.constructor : [],
+    "contract.constructor",
+    true,
+  );
 
   const mintInput = object(root.mint ?? {}, "mint", parties);
   const mint: Record<string, string> = {};

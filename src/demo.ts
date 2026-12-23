@@ -8,6 +8,8 @@ import { loadScenario } from "./scenario.js";
 const DEMOS = [
   { file: "batch-payout", expected: 1 },
   { file: "claim-payout", expected: 0 },
+  // A public Soroban example we did not write: contracts/third-party/timelock.
+  { file: "timelock", expected: 0 },
 ] as const;
 
 const root = new URL("../../", import.meta.url);

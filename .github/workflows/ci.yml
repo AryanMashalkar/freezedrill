@@ -16,6 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cargo test --manifest-path contracts/Cargo.toml --locked
+      - run: cargo test --manifest-path contracts/third-party/timelock/Cargo.toml --locked
   integration:
     runs-on: ubuntu-latest
     steps:

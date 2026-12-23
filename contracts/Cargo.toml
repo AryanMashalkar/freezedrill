@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
 members = ["batch-payout", "claim-payout", "drill-fixtures"]
+# Vendored code keeps its own manifest and lockfile.
+exclude = ["third-party"]
 
 [workspace.dependencies]
 soroban-sdk = "30.1.0"
