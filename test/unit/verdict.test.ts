@@ -153,6 +153,55 @@ test("not INHERENT when others lose more than the failed steps paid from the con
   assert.equal(result.verdict, "FUNDS_STUCK");
 });
 
+// claim-payout with its funding listed as a step.
+const fundThenClaim = {
+  baseline: { payer: 0n, alice: 50n, bob: 50n, contract: 0n },
+  final: { payer: 100n, alice: 0n, bob: 0n, contract: 0n },
+  steps: [{ name: "fund", benefits: ["alice", "bob"] }, ...claims],
+};
+const fund = { name: "fund", assetError: 11, flows: [flow("payer", "contract", 100n)] };
+const unfunded = (name: string) => ({ name, flows: [flow("contract", name.split(" ")[0]!, 50n)] });
+const allFailed = [fund, unfunded("alice claims"), unfunded("bob claims")];
+
+test("INHERENT: refused funding and the payouts it starves, whoever of the two was targeted", () => {
+  // Nothing had reached the contract, so nothing was "exposed".
+  for (const target of ["payer", "contract"]) {
+    const result = run({ ...fundThenClaim, target, exposed: 0n, failed: allFailed });
+    assert.equal(result.verdict, "INHERENT", target);
+    assert.deepEqual(result.harmed, ["alice", "bob"]);
+  }
+});
+
+test("not INHERENT when refused funding leaves earlier money stuck, or explains too little", () => {
+  // alice's share was in the contract already and cannot be claimed either.
+  const stuck = run({
+    ...fundThenClaim, target: "payer", failed: allFailed,
+    final: { payer: 50n, alice: 0n, bob: 0n, contract: 50n },
+  });
+  assert.equal(stuck.verdict, "FUNDS_STUCK");
+  const small = { ...fund, flows: [flow("payer", "contract", 10n)] };
+  assert.notEqual(run({ ...fundThenClaim, target: "payer", failed: [small, unfunded("bob claims")] }).verdict, "INHERENT");
+});
+
+test("not INHERENT when one pay-in pools two sources, or fails for the contract's own reason", () => {
+  const pooled = { ...fund, flows: [flow("payer", "contract", 50n), flow("carol", "contract", 50n)] };
+  assert.notEqual(run({ ...fundThenClaim, target: "payer", failed: [pooled] }).verdict, "INHERENT");
+  const own = { ...fund, assetError: undefined as unknown as number };
+  assert.notEqual(run({ ...fundThenClaim, target: "payer", failed: [own] }).verdict, "INHERENT");
+});
+
+test("a frozen payer's routed payment is INHERENT; through a frozen contract it is not", () => {
+  const flows = [flow("payer", "contract", 50n), flow("contract", "alice", 50n)];
+  const input = {
+    failed: [{ name: "pay", assetError: 11, flows }],
+    steps: [{ name: "pay", benefits: ["alice"] }],
+    baseline: { payer: 0n, alice: 50n, contract: 0n },
+    final: { payer: 50n, alice: 0n, contract: 0n },
+  };
+  assert.equal(run({ ...input, target: "payer" }).verdict, "INHERENT");
+  assert.equal(run({ ...input, target: "contract", exposed: 100n }).verdict, "BYSTANDERS_BLOCKED");
+});
+
 test("exit code is 1 for avoidable harm only", () => {
   assert.equal(exitCodeFor([{ verdict: "CONTAINED" }, { verdict: "INHERENT" }, { verdict: "NOT_EXERCISED" }]), 0);
   assert.equal(exitCodeFor([{ verdict: "BYSTANDERS_BLOCKED" }]), 1);

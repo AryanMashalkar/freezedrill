@@ -42,7 +42,7 @@ export function summary(report: Report): string {
   ];
   if (inherent.length) {
     notes.push(
-      `${inherent.length} INHERENT, others DO lose out but contract code cannot override the asset contract: ${inherent.map(cellName).join(", ")}`,
+      `${inherent.length} INHERENT, others DO lose out, but the asset contract refused the target's own money and contract code cannot override that: ${inherent.map(cellName).join(", ")}`,
     );
   }
   if (skipped.length) {

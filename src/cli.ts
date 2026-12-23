@@ -14,7 +14,7 @@ const USAGE = `usage:
 each control is tried before every step; --at narrows that to one step
 exit codes: 0 no avoidable harm beyond the target in the cells exercised, 1 bystanders blocked or funds
 stuck, 2 tool error. Exit code 0 does not cover NOT_EXERCISED cells (never tested), and INHERENT cells
-still harm others: the contract's own balance was frozen or removed, which its code cannot override.`;
+still harm others: the asset contract refused the target's own money, which contract code cannot override.`;
 
 function choose<T extends string>(value: string, allowed: T[]): T {
   if (!allowed.includes(value as T)) throw new Error(`--network must be one of: ${allowed.join(", ")}`);

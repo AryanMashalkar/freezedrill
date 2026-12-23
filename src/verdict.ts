@@ -44,13 +44,20 @@ const REFUSAL: Record<Control, number> = { freeze: 11, clawback: 10 };
  *   stuck = min(that excess, their shortfall). A short party counts whether or
  *   not a step lists it in `benefits`.
  * - BYSTANDERS_BLOCKED: not stuck, but someone other than the target is harmed.
- * - INHERENT: harm from targeting the contract's own balance that its code
- *   cannot override: every failed step failed because the asset contract
- *   refused the frozen or removed balance, every one of them paid out of that
- *   balance in the baseline (more left the contract than came in), and the
- *   others lose no more than those steps paid, nor more than `exposed`. Money
- *   merely routed through the contract does not count: it could have gone
- *   directly. Any other failure or loss keeps the verdicts above.
+ * - INHERENT: harm that contract code cannot override, because the asset
+ *   contract refused money the target itself holds. Every failed step must be
+ *   one of these, as the baseline shows what it moved:
+ *     - (contract targeted) a refused step that paid out of the contract's own
+ *       balance: more left the contract than came in;
+ *     - a refused pay-in: all its money came from one source, the contract added
+ *       none of its own, and either that source was targeted, or the contract
+ *       was and the step only moved money into it (funding it);
+ *     - after a refused pay-in, a payout from the contract that now has nothing
+ *       to pay with, whatever error it gives.
+ *   The others may lose no more than those first two kinds moved, and nothing
+ *   beyond the first kind may be left stuck. Money merely routed through a
+ *   frozen contract does not count: it could have gone directly. Any other
+ *   failure or loss keeps the verdicts above.
  * - CONTAINED: a step failed or a balance changed, but only the target is affected.
  * - NO_EFFECT: no step failed and every balance equals the baseline.
  */
@@ -66,6 +73,47 @@ export function worst<T extends Judgement>(judgements: T[]): T | undefined {
 }
 
 export const isHarm = (verdict: Verdict) => verdict === "FUNDS_STUCK" || verdict === "BYSTANDERS_BLOCKED";
+
+/** Whether all the harm follows from the asset contract refusing the target's own money (see `judge`). */
+function unavoidable({ target, control, failed, lost, stuck, exposed }: {
+  target: string;
+  control: Control;
+  failed: VerdictInput["failed"];
+  lost: bigint;
+  stuck: bigint;
+  exposed: bigint;
+}): boolean {
+  const own = target === CONTRACT;
+  // A freeze can only hurt through refused transfers; a clawback can also just leave less to pay.
+  if (failed.length === 0) return own && control === "clawback" && lost <= exposed;
+
+  let fromBalance = 0n;
+  let neverPaidIn = 0n;
+  let starved = false;
+  for (const { assetError, flows = [] } of failed) {
+    const refused = assetError === REFUSAL[control];
+    const paid = netOutflow(flows, CONTRACT);
+    const sources = new Set(flows.map((f) => f.from).filter((from) => from !== CONTRACT));
+    const [source] = sources;
+    const payIn =
+      refused &&
+      sources.size === 1 &&
+      paid <= 0n &&
+      (own ? flows.every((f) => f.to === CONTRACT) : source === target);
+    if (payIn) {
+      neverPaidIn += netOutflow(flows, source!);
+      starved = true;
+    } else if (starved && paid > 0n && sources.size === 0) {
+      // Nothing to add: this money is already counted as never paid in.
+    } else if (own && refused && paid > 0n) {
+      fromBalance += paid;
+    } else {
+      return false;
+    }
+  }
+  // `exposed` caps harm that comes from the contract's balance alone.
+  return stuck <= fromBalance && lost <= fromBalance + neverPaidIn && (starved || lost <= exposed);
+}
 
 export function judge({ target, control, steps, failed, baseline, final, exposed = 0n, clawed = 0n }: VerdictInput): Judgement {
   const shortfall = (name: string): bigint => {
@@ -92,18 +140,10 @@ export function judge({ target, control, steps, failed, baseline, final, exposed
   let stuck = excess < lost ? excess : lost;
   if (stuck < 0n) stuck = 0n;
 
-  // What each failed step took out of the contract's own balance in the baseline.
-  const paid = failed.map((f) => netOutflow(f.flows ?? [], CONTRACT));
-
   const changed = Object.keys(baseline).some((name) => baseline[name] !== final[name]);
   const inherent =
-    target === CONTRACT &&
     (stuck > 0n || harmed.size > 0) &&
-    // A freeze can only hurt through refused transfers; a clawback can also just leave less to pay.
-    (control === "clawback" || failed.length > 0) &&
-    failed.every((f, i) => f.assetError === REFUSAL[control] && paid[i]! > 0n) &&
-    (failed.length === 0 || lost <= paid.reduce((a, b) => a + b, 0n)) &&
-    lost <= exposed;
+    unavoidable({ target, control, failed, lost, stuck, exposed });
 
   const verdict: Verdict =
     inherent ? "INHERENT"

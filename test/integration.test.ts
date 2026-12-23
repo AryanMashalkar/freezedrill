@@ -131,6 +131,19 @@ test("claim-payout: a frozen recipient only blocks itself, at every point", asyn
   assert.equal(bob.appliedBefore, "carol claims");
 });
 
+test("claim-payout with funding listed as a step still passes, and says what is inherent", async () => {
+  const funded = await scenario("claim-payout");
+  funded.setup = [];
+  funded.steps.unshift({ name: "payer funds", call: "fund", signer: "payer", args: [], benefits: ["alice", "bob", "carol"], optional: false });
+  const report = await drill(funded, { network: "local" });
+  const cell = (name: string) => report.cells.find((c) => `${c.control} ${c.target}` === name)!;
+  for (const name of ["freeze payer", "clawback payer", "freeze contract", "clawback contract"]) {
+    assert.equal(cell(name).verdict, "INHERENT", name);
+  }
+  assert.deepEqual(cell("freeze payer").harmed, ["alice", "bob", "carol"]);
+  assert.equal(report.exitCode, 0);
+});
+
 test("--at narrows to one point", async () => {
   const report = await drill(await scenario("claim-payout"), { network: "local", at: "carol claims" });
   assert.deepEqual(report.testedPoints, ["carol claims"]);
