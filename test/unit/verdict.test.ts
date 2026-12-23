@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { exitCodeFor } from "../../src/engine.js";
+import { checkBaseline, exitCodeFor } from "../../src/engine.js";
 import { judge, worst, type VerdictInput } from "../../src/verdict.js";
 
 // Three parties; the baseline pays alice 50 and bob 50 out of the contract.
@@ -79,6 +79,26 @@ test("a clawed amount is not mistaken for the target's share still in the contra
 test("a short party that no step lists in benefits still counts", () => {
   const result = run({ final: { payer: 0n, alice: 50n, bob: 50n, contract: 30n }, baseline: { ...baseline, payer: 30n } });
   assert.deepEqual(result, { verdict: "FUNDS_STUCK", harmed: ["payer"], stuck: 30n });
+});
+
+test("an optional step that fails is judged on final balances only", () => {
+  const steps = [
+    { name: "distribute", benefits: ["alice", "bob"], optional: true },
+    { name: "bob claims", benefits: ["bob"], optional: true },
+  ];
+  const recovered = run({ steps, failed: [{ name: "distribute" }], final: { payer: 0n, alice: 0n, bob: 50n, contract: 50n } });
+  assert.deepEqual(recovered, { verdict: "CONTAINED", harmed: [], stuck: 0n });
+  const lost = run({ steps, failed: [{ name: "distribute" }], final: { payer: 0n, alice: 0n, bob: 0n, contract: 100n } });
+  assert.deepEqual(lost, { verdict: "FUNDS_STUCK", harmed: ["bob"], stuck: 50n });
+});
+
+test("only optional steps may fail in the baseline, and not all of them", () => {
+  const scenario = { steps: [{ optional: false }, { optional: true }] } as Parameters<typeof checkBaseline>[0];
+  const steps = (...ok: boolean[]) => ({ steps: ok.map((o, i) => ({ name: `s${i}`, ok: o })) });
+  checkBaseline(scenario, steps(true, false));
+  assert.throws(() => checkBaseline(scenario, steps(false, true)), /baseline failed at step "s0"/);
+  const allOptional = { steps: [{ optional: true }] } as typeof scenario;
+  assert.throws(() => checkBaseline(allOptional, steps(false)), /no step succeeded/);
 });
 
 const frozenContract = {

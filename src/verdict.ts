@@ -7,9 +7,9 @@ export type Balances = Record<string, bigint>;
 
 export interface VerdictInput {
   target: string;
-  steps: { name: string; benefits: string[] }[];
+  steps: { name: string; benefits: string[]; optional?: boolean }[];
   control: Control;
-  /** The steps that failed in this cell (all succeed in the baseline). */
+  /** The steps that failed in this cell and succeeded in the baseline. */
   failed: { name: string; assetError?: number }[];
   /**
    * For the contract as target: the most of its own balance the control could
@@ -35,8 +35,8 @@ export interface Judgement {
 const REFUSAL: Record<Control, number> = { freeze: 11, clawback: 10 };
 
 /**
- * A party other than the target is harmed if it benefits from a failed step, or
- * ends with less than in the baseline.
+ * A party other than the target is harmed if it benefits from a failed step that
+ * is not optional, or ends with less than in the baseline.
  *
  * - FUNDS_STUCK: the contract holds more than in the baseline, beyond the
  *   target's own unpaid share, AND parties other than the target are short.
@@ -71,7 +71,7 @@ export function judge({ target, control, steps, failed, baseline, final, exposed
 
   const failedNames = new Set(failed.map((f) => f.name));
   const harmed = new Set(
-    steps.filter((s) => failedNames.has(s.name)).flatMap((s) => s.benefits),
+    steps.filter((s) => !s.optional && failedNames.has(s.name)).flatMap((s) => s.benefits),
   );
   harmed.delete(target);
   for (const name of Object.keys(baseline)) {

@@ -27,6 +27,11 @@ export interface Step extends Call {
   name: string;
   /** Parties that lose out if this step fails. */
   benefits: string[];
+  /**
+   * A step that is one of several ways to get paid (or a fallback). It may fail
+   * in the baseline, and its failure alone harms nobody: final balances decide.
+   */
+  optional: boolean;
 }
 
 export interface Scenario {
@@ -155,10 +160,11 @@ export function parseScenario(input: unknown): Scenario {
   );
   const steps = array(root.steps, "steps").map((v, i): Step => {
     const path = `steps[${i}]`;
-    const entry = object(v, path, ["name", "call", "signer", "args", "benefits"]);
+    const entry = object(v, path, ["name", "call", "signer", "args", "benefits", "optional"]);
     const benefits = array(entry.benefits, `${path}.benefits`).map((b, j) => party(b, `${path}.benefits[${j}]`));
     if (benefits.length === 0) fail(`${path}.benefits`, "name at least one party that this step serves");
-    return { name: text(entry.name, `${path}.name`), ...call(entry, path), benefits };
+    const optional = bool(entry.optional ?? false, `${path}.optional`);
+    return { name: text(entry.name, `${path}.name`), ...call(entry, path), benefits, optional };
   });
   if (steps.length === 0) fail("steps", "need at least one step");
   steps.forEach((s, i) => {

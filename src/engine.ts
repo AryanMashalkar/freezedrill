@@ -28,7 +28,7 @@ export interface Report {
   network: NetworkName;
   /** Names of the steps before which each control was tried. */
   testedPoints: string[];
-  stepDefs: { name: string; signer: string; benefits: string[] }[];
+  stepDefs: { name: string; signer: string; benefits: string[]; optional: boolean }[];
   baseline: Run;
   cells: Cell[];
   exitCode: 0 | 1;
@@ -78,6 +78,13 @@ async function pool<T, R>(items: T[], worker: (item: T) => Promise<R>): Promise<
   return results;
 }
 
+/** Every step must work in the baseline, except optional ones; at least one must. */
+export function checkBaseline(scenario: Pick<Scenario, "steps">, baseline: Pick<Run, "steps">): void {
+  const broken = baseline.steps.find((s, i) => !s.ok && !scenario.steps[i]!.optional);
+  if (broken) throw new ToolError(`baseline failed at step "${broken.name}": ${broken.error}`);
+  if (baseline.steps.every((s) => !s.ok)) throw new ToolError("baseline: no step succeeded, so there is nothing to drill");
+}
+
 /** Baseline (twice), then every target x control x step, each in its own fresh world. */
 export async function drill(scenario: Scenario, options: DrillOptions): Promise<Report> {
   const say = options.onProgress ?? (() => {});
@@ -98,8 +105,7 @@ export async function drill(scenario: Scenario, options: DrillOptions): Promise<
   });
   if (!baseline || !again) throw new ToolError("baseline did not run");
   assertSameOutcome("baseline run twice", baseline, again);
-  const broken = baseline.steps.find((s) => !s.ok);
-  if (broken) throw new ToolError(`baseline failed at step "${broken.name}": ${broken.error}`);
+  checkBaseline(scenario, baseline);
 
   const matrix = [CONTRACT, ...scenario.parties].flatMap((target) =>
     controlsFor(scenario.asset).map((control) => {
@@ -134,7 +140,7 @@ export async function drill(scenario: Scenario, options: DrillOptions): Promise<
       exposed: control === "clawback" ? (run.clawed ?? 0n) : later.reduce((a, b) => (a > b ? a : b)),
       ...(run.clawed !== undefined && { clawed: run.clawed }),
       steps: scenario.steps,
-      failed: run.steps.filter((s) => !s.ok),
+      failed: run.steps.filter((s, i) => !s.ok && baseline.steps[i]!.ok),
       baseline: baseline.balances,
       final: run.balances,
     });
@@ -164,7 +170,7 @@ export async function drill(scenario: Scenario, options: DrillOptions): Promise<
     scenario: scenario.name,
     network: options.network,
     testedPoints: indices.map((i) => names[i]!),
-    stepDefs: scenario.steps.map(({ name, signer, benefits }) => ({ name, signer, benefits })),
+    stepDefs: scenario.steps.map(({ name, signer, benefits, optional }) => ({ name, signer, benefits, optional })),
     baseline,
     cells,
     exitCode: exitCodeFor(cells),
