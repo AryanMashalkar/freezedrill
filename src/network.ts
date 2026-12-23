@@ -1,0 +1,157 @@
+import {
+  BASE_FEE, Keypair, Networks, TransactionBuilder, rpc, scValToNative,
+  type Operation, type Transaction, type xdr,
+} from "@stellar/stellar-sdk";
+import { raisedErrors, type RaisedError } from "./errors.js";
+
+export type NetworkName = "local" | "testnet";
+
+export interface NetworkConfig {
+  name: NetworkName;
+  rpcUrl: string;
+  friendbotUrl: string;
+  passphrase: string;
+}
+
+export const NETWORKS: Record<NetworkName, NetworkConfig> = {
+  local: {
+    name: "local",
+    rpcUrl: "http://localhost:8000/rpc",
+    friendbotUrl: "http://localhost:8000/friendbot",
+    passphrase: Networks.STANDALONE,
+  },
+  testnet: {
+    name: "testnet",
+    rpcUrl: "https://soroban-testnet.stellar.org",
+    friendbotUrl: "https://friendbot.stellar.org",
+    passphrase: Networks.TESTNET,
+  },
+};
+
+/** Something went wrong with the tool or network, as opposed to with the contract. */
+export class ToolError extends Error {}
+
+export function assertNotMainnet(passphrase: string): void {
+  if (passphrase === Networks.PUBLIC) {
+    throw new ToolError("refusing to send transactions to Stellar mainnet");
+  }
+}
+
+/** The contract invocation itself failed (in simulation or on chain). */
+export class InvocationError extends Error {
+  constructor(
+    message: string,
+    readonly errors: RaisedError[] = [],
+    readonly txHash?: string,
+  ) {
+    super(message);
+  }
+}
+
+export interface Submitted {
+  hash: string;
+  returnValue: xdr.ScVal | undefined;
+}
+
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+export class Chain {
+  private constructor(
+    readonly config: NetworkConfig,
+    readonly server: rpc.Server,
+  ) {}
+
+  static async connect(config: NetworkConfig): Promise<Chain> {
+    assertNotMainnet(config.passphrase);
+    const server = new rpc.Server(config.rpcUrl, { allowHttp: config.name === "local" });
+    let actual: string;
+    try {
+      actual = (await server.getNetwork()).passphrase;
+    } catch (error) {
+      throw new ToolError(`cannot reach ${config.name} RPC at ${config.rpcUrl}: ${(error as Error).message}`);
+    }
+    assertNotMainnet(actual);
+    if (actual !== config.passphrase) {
+      throw new ToolError(`${config.rpcUrl} is on "${actual}", expected "${config.passphrase}"`);
+    }
+    return new Chain(config, server);
+  }
+
+  async friendbot(address: string): Promise<void> {
+    let last = "";
+    for (let attempt = 0; attempt < 6; attempt++) {
+      try {
+        const response = await fetch(`${this.config.friendbotUrl}?addr=${address}`);
+        if (response.ok) return;
+        last = `HTTP ${response.status} ${(await response.text()).slice(0, 200)}`;
+      } catch (error) {
+        last = (error as Error).message;
+      }
+      await sleep(1000 * (attempt + 1));
+    }
+    throw new ToolError(`friendbot could not fund ${address}: ${last}`);
+  }
+
+  private async build(source: string, operations: xdr.Operation[] | Operation[]): Promise<Transaction> {
+    const account = await this.server.getAccount(source);
+    const builder = new TransactionBuilder(account, {
+      fee: String(Number(BASE_FEE) * 100),
+      networkPassphrase: this.config.passphrase,
+    });
+    for (const operation of operations as xdr.Operation[]) builder.addOperation(operation);
+    return builder.setTimeout(120).build();
+  }
+
+  private async send(tx: Transaction): Promise<Submitted> {
+    let sent = await this.server.sendTransaction(tx);
+    for (let attempt = 0; sent.status === "TRY_AGAIN_LATER" && attempt < 5; attempt++) {
+      await sleep(1000);
+      sent = await this.server.sendTransaction(tx);
+    }
+    if (sent.status !== "PENDING" && sent.status !== "DUPLICATE") {
+      const code = sent.errorResult?.result.type ?? "";
+      throw new ToolError(`transaction ${sent.hash} rejected: ${sent.status} ${code}`);
+    }
+    const result = await this.server.pollTransaction(sent.hash, { attempts: 60, sleepStrategy: () => 500 });
+    if (result.status === "SUCCESS") return { hash: sent.hash, returnValue: result.returnValue };
+    if (result.status === "FAILED") {
+      const events = result.diagnosticEventsXdr ?? [];
+      throw new InvocationError("transaction failed on chain", raisedErrors(events), sent.hash);
+    }
+    throw new ToolError(`transaction ${sent.hash} not confirmed in time`);
+  }
+
+  /** Classic (non-Soroban) operations; the first signer is the source. */
+  async classic(signers: [Keypair, ...Keypair[]], operations: xdr.Operation[]): Promise<Submitted> {
+    const tx = await this.build(signers[0].publicKey(), operations);
+    tx.sign(...signers);
+    return this.send(tx);
+  }
+
+  /** One Soroban operation: simulate, then sign with the source and submit. */
+  async soroban(source: Keypair, operation: xdr.Operation): Promise<Submitted> {
+    const tx = await this.build(source.publicKey(), [operation]);
+    const simulation = await this.server.simulateTransaction(tx);
+    if (rpc.Api.isSimulationError(simulation)) {
+      throw new InvocationError(simulation.error, raisedErrors(simulation.events));
+    }
+    if (rpc.Api.isSimulationRestore(simulation)) throw new ToolError("ledger entries are archived");
+    const foreign = simulation.result?.auth.some((a) => a.credentials.type !== "sorobanCredentialsSourceAccount");
+    if (foreign) {
+      throw new ToolError("this call needs authorization from an address other than its signer, which is not supported");
+    }
+    const prepared = rpc.assembleTransaction(tx, simulation).build();
+    prepared.sign(source);
+    return this.send(prepared);
+  }
+
+  /** Read-only call: simulated, never submitted. */
+  async read(source: string, operation: xdr.Operation): Promise<unknown> {
+    const tx = await this.build(source, [operation]);
+    const simulation = await this.server.simulateTransaction(tx);
+    if (rpc.Api.isSimulationError(simulation) || !simulation.result) {
+      throw new ToolError(`read call failed: ${"error" in simulation ? simulation.error : "no result"}`);
+    }
+    return scValToNative(simulation.result.retval);
+  }
+}

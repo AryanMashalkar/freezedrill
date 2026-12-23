@@ -1,0 +1,203 @@
+import { randomBytes } from "node:crypto";
+import {
+  Address, Asset, AuthClawbackEnabledFlag, AuthRevocableFlag, Keypair, Operation,
+  hash, nativeToScVal, xdr, type AuthFlag,
+} from "@stellar/stellar-sdk";
+import { decodeError } from "./errors.js";
+import { Chain, InvocationError, ToolError } from "./network.js";
+import { CONTRACT, fromStroops, toStroops, type Arg, type Call, type Control, type Scenario } from "./scenario.js";
+import type { Balances } from "./verdict.js";
+
+const ASSET_CODE = "DRILL";
+
+export interface ContractBinary {
+  wasm: Uint8Array;
+  errors: Record<number, string>;
+}
+
+export interface StepResult {
+  name: string;
+  ok: boolean;
+  /** Absent when the call failed in simulation: nothing was submitted. */
+  txHash?: string;
+  error?: string;
+}
+
+export interface Disturbance {
+  target: string;
+  control: Control;
+  /** Index of the step before which the control is applied. */
+  at: number;
+}
+
+export interface Run {
+  issuer: string;
+  assetContract: string;
+  contractId: string;
+  setupTxs: string[];
+  /** Absent when there was no control, or nothing to claw back. */
+  controlTx?: string;
+  steps: StepResult[];
+  balances: Balances;
+}
+
+/** A brand-new issuer, asset, funded parties and contract instance. */
+export class World {
+  private constructor(
+    private readonly chain: Chain,
+    private readonly scenario: Scenario,
+    private readonly binary: ContractBinary,
+    private readonly issuer: Keypair,
+    private readonly parties: Map<string, Keypair>,
+    private readonly asset: Asset,
+    private readonly assetContract: string,
+    private contractId: string,
+  ) {}
+
+  static async create(chain: Chain, scenario: Scenario, binary: ContractBinary): Promise<World> {
+    const issuer = Keypair.random();
+    const parties = new Map(scenario.parties.map((name) => [name, Keypair.random()]));
+    const asset = new Asset(ASSET_CODE, issuer.publicKey());
+    await chain.friendbot(issuer.publicKey());
+
+    let flags = 0;
+    if (scenario.asset.revocable) flags |= AuthRevocableFlag;
+    if (scenario.asset.clawback) flags |= AuthClawbackEnabledFlag;
+
+    // Flags first: trustlines only become clawback-enabled if set before they exist.
+    const operations = [Operation.setOptions({ setFlags: flags as AuthFlag })];
+    for (const [name, key] of parties) {
+      const source = key.publicKey();
+      operations.push(
+        Operation.createAccount({ destination: source, startingBalance: "50" }),
+        Operation.changeTrust({ asset, source }),
+      );
+      const amount = scenario.mint[name];
+      if (amount) operations.push(Operation.payment({ destination: source, asset, amount }));
+    }
+    await chain.classic([issuer, ...parties.values()], operations);
+
+    const assetContract = asset.contractId(chain.config.passphrase);
+    await chain.soroban(issuer, Operation.createStellarAssetContract({ asset }));
+    const world = new World(chain, scenario, binary, issuer, parties, asset, assetContract, "");
+    await world.deploy();
+    return world;
+  }
+
+  private async deploy(): Promise<void> {
+    await this.chain.soroban(this.issuer, Operation.uploadContractWasm({ wasm: this.binary.wasm }));
+    const result = await this.chain
+      .soroban(
+        this.issuer,
+        Operation.createCustomContract({
+          address: new Address(this.issuer.publicKey()),
+          wasmHash: hash(this.binary.wasm),
+          salt: randomBytes(32),
+          constructorArgs: this.scenario.contract.constructor.map((a) => this.toScVal(a)),
+        }),
+      )
+      .catch((error) => {
+        if (!(error instanceof InvocationError)) throw error;
+        throw new ToolError(`constructor failed: ${error.message.split("\n")[0]}`);
+      });
+    this.contractId = Address.fromScVal(result.returnValue!).toString();
+  }
+
+  private address(name: string): string {
+    if (name === CONTRACT) return this.contractId;
+    if (name === "asset") return this.assetContract;
+    return this.parties.get(name)!.publicKey();
+  }
+
+  private toScVal(arg: Arg): xdr.ScVal {
+    if (Array.isArray(arg)) return xdr.ScVal.scvVec(arg.map((a) => this.toScVal(a)));
+    if (typeof arg === "string") return new Address(this.address(arg.slice(1))).toScVal();
+    if ("amount" in arg) return nativeToScVal(toStroops(arg.amount), { type: "i128" });
+    if ("i128" in arg) return nativeToScVal(BigInt(arg.i128), { type: "i128" });
+    if ("u32" in arg) return nativeToScVal(arg.u32, { type: "u32" });
+    if ("bool" in arg) return nativeToScVal(arg.bool);
+    if ("symbol" in arg) return nativeToScVal(arg.symbol, { type: "symbol" });
+    return nativeToScVal(arg.string, { type: "string" });
+  }
+
+  private assetCall(fn: string, args: xdr.ScVal[]): xdr.Operation {
+    return Operation.invokeContractFunction({ contract: this.assetContract, function: fn, args });
+  }
+
+  private async invoke(call: Call): Promise<string> {
+    const operation = Operation.invokeContractFunction({
+      contract: this.contractId,
+      function: call.call,
+      args: call.args.map((a) => this.toScVal(a)),
+    });
+    try {
+      return (await this.chain.soroban(this.parties.get(call.signer)!, operation)).hash;
+    } catch (error) {
+      if (!(error instanceof InvocationError)) throw error;
+      const decoded = decodeError(error.message, error.errors, {
+        assetContract: this.assetContract,
+        contract: this.contractId,
+        contractErrors: this.binary.errors,
+      });
+      throw new InvocationError(decoded, error.errors, error.txHash);
+    }
+  }
+
+  private async balance(name: string): Promise<bigint> {
+    const id = new Address(this.address(name)).toScVal();
+    return (await this.chain.read(this.issuer.publicKey(), this.assetCall("balance", [id]))) as bigint;
+  }
+
+  private async apply({ target, control }: Disturbance): Promise<string | undefined> {
+    const id = new Address(this.address(target)).toScVal();
+    if (control === "freeze") {
+      const operation = this.assetCall("set_authorized", [id, nativeToScVal(false)]);
+      return (await this.chain.soroban(this.issuer, operation)).hash;
+    }
+    const amount = await this.balance(target);
+    if (amount === 0n) return undefined;
+    const operation = this.assetCall("clawback", [id, nativeToScVal(amount, { type: "i128" })]);
+    return (await this.chain.soroban(this.issuer, operation)).hash;
+  }
+
+  async run(disturbance?: Disturbance): Promise<Run> {
+    const setupTxs: string[] = [];
+    for (const [i, call] of this.scenario.setup.entries()) {
+      try {
+        setupTxs.push(await this.invoke(call));
+      } catch (error) {
+        if (!(error instanceof InvocationError)) throw error;
+        throw new ToolError(`setup[${i}] (${call.call}) failed: ${error.message}`);
+      }
+    }
+
+    let controlTx: string | undefined;
+    const steps: StepResult[] = [];
+    for (const [i, step] of this.scenario.steps.entries()) {
+      if (disturbance?.at === i) controlTx = await this.apply(disturbance);
+      try {
+        steps.push({ name: step.name, ok: true, txHash: await this.invoke(step) });
+      } catch (error) {
+        if (!(error instanceof InvocationError)) throw error;
+        steps.push({ name: step.name, ok: false, error: error.message, ...(error.txHash && { txHash: error.txHash }) });
+      }
+    }
+
+    const balances: Balances = {};
+    for (const name of [...this.scenario.parties, CONTRACT]) balances[name] = await this.balance(name);
+
+    return {
+      issuer: this.issuer.publicKey(),
+      assetContract: this.assetContract,
+      contractId: this.contractId,
+      setupTxs,
+      ...(controlTx && { controlTx }),
+      steps,
+      balances,
+    };
+  }
+}
+
+export function formatBalances(balances: Balances): Record<string, string> {
+  return Object.fromEntries(Object.entries(balances).map(([name, v]) => [name, fromStroops(v)]));
+}

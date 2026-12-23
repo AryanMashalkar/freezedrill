@@ -1,0 +1,23 @@
+{
+  "name": "batch-payout",
+  "asset": { "revocable": true, "clawback": true },
+  "parties": ["payer", "alice", "bob", "carol"],
+  "mint": { "payer": "100" },
+  "contract": {
+    "wasm": "../contracts/wasm/batch_payout.wasm",
+    "constructor": [
+      "@asset",
+      "@payer",
+      ["@alice", "@bob", "@carol"],
+      [{ "amount": "50" }, { "amount": "30" }, { "amount": "20" }]
+    ]
+  },
+  "setup": [{ "call": "fund", "signer": "payer" }],
+  "steps": [
+    { "name": "distribute", "call": "distribute", "signer": "payer", "benefits": ["alice", "bob", "carol"] }
+  ],
+  "acceptedRisks": [
+    { "target": "contract", "control": "freeze", "reason": "No contract can pay out of a balance the issuer has frozen." },
+    { "target": "contract", "control": "clawback", "reason": "No contract can pay out tokens the issuer has removed." }
+  ]
+}
