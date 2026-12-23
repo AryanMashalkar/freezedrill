@@ -39,8 +39,8 @@ const REFUSAL: Record<Control, number> = { freeze: 11, clawback: 10 };
  * A party other than the target is harmed if it benefits from a failed step that
  * is not optional, or ends with less than in the baseline.
  *
- * - FUNDS_STUCK: the contract holds more than in the baseline, beyond the
- *   target's own unpaid share, AND parties other than the target are short.
+ * - FUNDS_STUCK: the contract holds more than in the baseline (less any pay-in
+ *   this run refused), beyond the target's own unpaid share, AND parties other than the target are short.
  *   stuck = min(that excess, their shortfall). A short party counts whether or
  *   not a step lists it in `benefits`.
  * - BYSTANDERS_BLOCKED: not stuck, but someone other than the target is harmed.
@@ -72,6 +72,8 @@ export function worst<T extends Judgement>(judgements: T[]): T | undefined {
   )[0];
 }
 
+const max0 = (n: bigint) => (n > 0n ? n : 0n);
+
 export const isHarm = (verdict: Verdict) => verdict === "FUNDS_STUCK" || verdict === "BYSTANDERS_BLOCKED";
 
 /** Whether all the harm follows from the asset contract refusing the target's own money (see `judge`). */
@@ -102,7 +104,8 @@ function unavoidable({ target, control, failed, lost, stuck, exposed }: {
       (own ? flows.every((f) => f.to === CONTRACT) : source === target);
     if (payIn) {
       neverPaidIn += netOutflow(flows, source!);
-      starved = true;
+      // A refused payment that never touched the contract starves nothing.
+      starved ||= flows.some((f) => f.to === CONTRACT);
     } else if (starved && paid > 0n && sources.size === 0) {
       // Nothing to add: this money is already counted as never paid in.
     } else if (own && refused && paid > 0n) {
@@ -136,7 +139,13 @@ export function judge({ target, control, steps, failed, baseline, final, exposed
     .filter((name) => name !== CONTRACT && name !== target)
     .reduce((sum, name) => sum + shortfall(name), 0n);
   const unpaid = target === CONTRACT ? 0n : shortfall(target) - clawed;
-  const excess = (final[CONTRACT] ?? 0n) - (baseline[CONTRACT] ?? 0n) - (unpaid > 0n ? unpaid : 0n);
+  // Money the baseline was paid in but this run refused was never there to keep:
+  // without this, a reserve or collateral would hide what is stranded.
+  const refusedIn = failed
+    .filter((f) => f.assetError === REFUSAL[control])
+    .reduce((sum, f) => sum + max0(-netOutflow(f.flows ?? [], CONTRACT)), 0n);
+  const expected = max0((baseline[CONTRACT] ?? 0n) - refusedIn);
+  const excess = (final[CONTRACT] ?? 0n) - expected - max0(unpaid);
   let stuck = excess < lost ? excess : lost;
   if (stuck < 0n) stuck = 0n;
 

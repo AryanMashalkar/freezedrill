@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { drill } from "../src/engine.js";
+import { drill, exitCodeFor } from "../src/engine.js";
 import { inspect } from "../src/inspect.js";
 import { ToolError } from "../src/network.js";
 import { loadScenario, parseScenario, toStroops } from "../src/scenario.js";
@@ -167,6 +167,26 @@ test("third-party timelock: no avoidable harm, and the second claimant covers a 
     "freeze carol": "NO_EFFECT", "clawback carol": "NOT_EXERCISED",
   });
   assert.equal(report.exitCode, 0);
+});
+
+test("stranded money is not hidden by what the baseline leaves in the contract", async () => {
+  const scenario = parseScenario({
+      name: "collateral-vault",
+      asset: { revocable: true, clawback: true },
+      parties: ["buyer", "seller", "c"],
+      mint: { buyer: "30", seller: "5" },
+      contract: { wasm: "drill_fixtures.wasm", constructor: ["@asset", "@buyer", ["@c"]] },
+      setup: [{ call: "deposit", signer: "seller", args: ["@seller", { amount: "5" }] }],
+      steps: [
+        { name: "buyer_deposit", call: "deposit", signer: "buyer", args: ["@buyer", { amount: "30" }], benefits: ["c"] },
+        { name: "distribute", call: "distribute", signer: "seller", args: [], benefits: ["c"] },
+      ],
+  });
+  scenario.contract.wasm = fileURLToPath(new URL("test/fixtures/drill_fixtures.wasm", root));
+  const report = await drill(scenario, { network: "local" });
+  const cell = report.cells.find((c) => c.target === "buyer" && c.control === "freeze")!;
+  assert.equal(cell.verdict, "FUNDS_STUCK");
+  assert.equal(exitCodeFor(report.cells), 1);
 });
 
 test("--at narrows to one point", async () => {
