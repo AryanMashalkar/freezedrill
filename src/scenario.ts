@@ -29,12 +29,6 @@ export interface Step extends Call {
   benefits: string[];
 }
 
-export interface AcceptedRisk {
-  target: string;
-  control: Control;
-  reason: string;
-}
-
 export interface Scenario {
   name: string;
   asset: { revocable: boolean; clawback: boolean };
@@ -44,8 +38,6 @@ export interface Scenario {
   contract: { wasm: string; constructor: Arg[] };
   setup: Call[];
   steps: Step[];
-  /** Cells that are still run and shown, but do not affect the exit code. */
-  acceptedRisks: AcceptedRisk[];
 }
 
 export class ScenarioError extends Error {}
@@ -101,7 +93,7 @@ function bool(value: unknown, path: string): boolean {
 
 export function parseScenario(input: unknown): Scenario {
   const root = object(input, "scenario", [
-    "name", "asset", "parties", "mint", "contract", "setup", "steps", "acceptedRisks",
+    "name", "asset", "parties", "mint", "contract", "setup", "steps",
   ]);
 
   const flags = object(root.asset, "asset", ["revocable", "clawback"]);
@@ -173,15 +165,6 @@ export function parseScenario(input: unknown): Scenario {
     if (steps.findIndex((other) => other.name === s.name) !== i) fail(`steps[${i}].name`, `duplicate step "${s.name}"`);
   });
 
-  const acceptedRisks = array(root.acceptedRisks ?? [], "acceptedRisks").map((v, i): AcceptedRisk => {
-    const path = `acceptedRisks[${i}]`;
-    const entry = object(v, path, ["target", "control", "reason"]);
-    const target = entry.target === CONTRACT ? CONTRACT : party(entry.target, `${path}.target`);
-    const control = text(entry.control, `${path}.control`) as Control;
-    if (!controlsFor(asset).includes(control)) fail(`${path}.control`, `must be one of: ${controlsFor(asset).join(", ")}`);
-    return { target, control, reason: text(entry.reason, `${path}.reason`) };
-  });
-
   return {
     name: text(root.name, "name"),
     asset,
@@ -193,7 +176,6 @@ export function parseScenario(input: unknown): Scenario {
     },
     setup,
     steps,
-    acceptedRisks,
   };
 }
 

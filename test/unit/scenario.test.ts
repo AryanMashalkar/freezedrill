@@ -16,7 +16,6 @@ const valid = () => ({
 test("accepts a valid scenario and fills defaults", () => {
   const scenario = parseScenario(valid());
   assert.deepEqual(scenario.setup[0]!.args, []);
-  assert.deepEqual(scenario.acceptedRisks, []);
 });
 
 const invalid: [string, (s: any) => void, RegExp][] = [
@@ -34,11 +33,7 @@ const invalid: [string, (s: any) => void, RegExp][] = [
   ["step without beneficiaries", (s) => (s.steps[0].benefits = []), /at least one party/],
   ["no steps", (s) => (s.steps = []), /at least one step/],
   ["duplicate step", (s) => s.steps.push({ ...s.steps[0] }), /duplicate step/],
-  [
-    "accepted risk for a disabled control",
-    (s) => (s.acceptedRisks = [{ target: "alice", control: "clawback", reason: "r" }]),
-    /must be one of: freeze/,
-  ],
+  ["acceptedRisks (removed: harm cannot be waved through)", (s) => (s.acceptedRisks = []), /acceptedRisks: unknown field/],
 ];
 
 for (const [name, mutate, message] of invalid) {

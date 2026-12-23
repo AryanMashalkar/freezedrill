@@ -12,14 +12,14 @@ const claims = [
 const distribute = [{ name: "distribute", benefits: ["alice", "bob"] }];
 
 const run = (input: Partial<VerdictInput>) =>
-  judge({ target: "alice", steps: claims, failed: [], baseline, final: baseline, ...input });
+  judge({ target: "alice", control: "freeze", steps: claims, failed: [], baseline, final: baseline, ...input });
 
 test("NO_EFFECT: nothing failed and every balance matches the baseline", () => {
   assert.deepEqual(run({}), { verdict: "NO_EFFECT", harmed: [], stuck: 0n });
 });
 
 test("CONTAINED: only the target's own step fails", () => {
-  const result = run({ failed: ["alice claims"], final: { payer: 0n, alice: 0n, bob: 50n, contract: 50n } });
+  const result = run({ failed: [{ name: "alice claims" }], final: { payer: 0n, alice: 0n, bob: 50n, contract: 50n } });
   assert.deepEqual(result, { verdict: "CONTAINED", harmed: [], stuck: 0n });
 });
 
@@ -30,7 +30,7 @@ test("CONTAINED: a balance changes without any step failing", () => {
 test("FUNDS_STUCK: the contract keeps what others should have received", () => {
   const result = run({
     steps: distribute,
-    failed: ["distribute"],
+    failed: [{ name: "distribute" }],
     final: { payer: 0n, alice: 0n, bob: 0n, contract: 100n },
   });
   assert.deepEqual(result, { verdict: "FUNDS_STUCK", harmed: ["bob"], stuck: 50n });
@@ -44,14 +44,14 @@ test("stuck is capped by how much extra the contract holds", () => {
 test("BYSTANDERS_BLOCKED: others are short and the contract holds no extra", () => {
   const result = run({
     target: "contract",
-    failed: ["alice claims", "bob claims"],
+    failed: [{ name: "alice claims" }, { name: "bob claims" }],
     final: { payer: 0n, alice: 0n, bob: 0n, contract: 0n },
   });
   assert.deepEqual(result, { verdict: "BYSTANDERS_BLOCKED", harmed: ["alice", "bob"], stuck: 0n });
 });
 
 test("BYSTANDERS_BLOCKED: a step serving others fails even if balances match", () => {
-  assert.equal(run({ failed: ["bob claims"] }).verdict, "BYSTANDERS_BLOCKED");
+  assert.equal(run({ failed: [{ name: "bob claims" }] }).verdict, "BYSTANDERS_BLOCKED");
 });
 
 test("BYSTANDERS_BLOCKED: a bystander is paid less without any failure", () => {
@@ -65,9 +65,37 @@ test("the worst point of a cell wins; ties go to the larger stuck amount", () =>
   assert.deepEqual(worst([j("NOT_EXERCISED"), j("CONTAINED")]), j("CONTAINED"));
 });
 
-test("exit code is 1 for unaccepted harm only", () => {
-  assert.equal(exitCodeFor([{ verdict: "CONTAINED" }, { verdict: "NO_EFFECT" }]), 0);
+const frozenContract = {
+  target: "contract",
+  exposed: 100n,
+  baseline: { ...baseline, contract: 0n },
+  final: { payer: 0n, alice: 0n, bob: 0n, contract: 100n },
+};
+const refused = (name: string, assetError = 11) => ({ name, assetError });
+
+test("INHERENT: the asset contract refuses the contract's own frozen or removed balance", () => {
+  const result = run({ ...frozenContract, failed: [refused("alice claims"), refused("bob claims")] });
+  assert.deepEqual(result, { verdict: "INHERENT", harmed: ["alice", "bob"], stuck: 100n });
+  const clawed = run({
+    ...frozenContract,
+    control: "clawback",
+    failed: [refused("alice claims", 10)],
+    final: { payer: 0n, alice: 0n, bob: 50n, contract: 0n },
+  });
+  assert.equal(clawed.verdict, "INHERENT");
+});
+
+test("not INHERENT when anything else failed, or more is lost than was exposed", () => {
+  const other = run({ ...frozenContract, failed: [refused("alice claims"), { name: "bob claims" }] });
+  assert.equal(other.verdict, "FUNDS_STUCK");
+  const more = run({ ...frozenContract, exposed: 50n, failed: [refused("alice claims"), refused("bob claims")] });
+  assert.equal(more.verdict, "FUNDS_STUCK");
+  const party = run({ target: "alice", exposed: 100n, failed: [refused("bob claims")] });
+  assert.equal(party.verdict, "BYSTANDERS_BLOCKED");
+});
+
+test("exit code is 1 for avoidable harm only", () => {
+  assert.equal(exitCodeFor([{ verdict: "CONTAINED" }, { verdict: "INHERENT" }, { verdict: "NOT_EXERCISED" }]), 0);
   assert.equal(exitCodeFor([{ verdict: "BYSTANDERS_BLOCKED" }]), 1);
   assert.equal(exitCodeFor([{ verdict: "FUNDS_STUCK" }]), 1);
-  assert.equal(exitCodeFor([{ verdict: "FUNDS_STUCK", accepted: "known" }]), 0);
 });

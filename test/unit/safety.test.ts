@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Networks } from "@stellar/stellar-sdk";
-import { decodeError } from "../../src/errors.js";
+import { assetRefusal, decodeError } from "../../src/errors.js";
 import { describeFlags, parseAsset } from "../../src/inspect.js";
 import { Chain, NETWORKS, assertNotMainnet } from "../../src/network.js";
 
@@ -16,6 +16,13 @@ test("names an error after the contract that raised it", () => {
   assert.equal(decodeError("x", raised("CASSET"), context), "asset contract BalanceDeauthorizedError (#11)");
   assert.equal(decodeError("x", raised("CTEST"), context), "contract under test MyError (#11)");
   assert.equal(decodeError("HostError: Error(Budget, ExceededLimit)\nlog", [], context), "HostError: Error(Budget, ExceededLimit)");
+});
+
+test("tells an asset contract refusal from a contract that failed on its own", () => {
+  const errors = [{ contractId: "CASSET", code: 11 }];
+  assert.equal(assetRefusal("HostError: Error(Contract, #11)\n", errors, "CASSET"), 11);
+  assert.equal(assetRefusal("HostError: Error(WasmVm, InvalidAction)", errors, "CASSET"), undefined);
+  assert.equal(assetRefusal("HostError: Error(Contract, #11)", errors, "COTHER"), undefined);
 });
 
 test("parses CODE:ISSUER and explains flags", () => {

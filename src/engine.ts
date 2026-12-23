@@ -21,8 +21,6 @@ export interface Cell extends Run, Judgement {
   /** Absent when NOT_EXERCISED. */
   appliedBefore?: string;
   points: Point[];
-  /** Reason from the scenario's acceptedRisks, if this cell is listed there. */
-  accepted?: string;
 }
 
 export interface Report {
@@ -58,8 +56,8 @@ export async function loadContract(path: string): Promise<ContractBinary> {
   return { wasm, errors };
 }
 
-export function exitCodeFor(cells: Pick<Cell, "verdict" | "accepted">[]): 0 | 1 {
-  return cells.some((c) => c.accepted === undefined && isHarm(c.verdict)) ? 1 : 0;
+export function exitCodeFor(cells: Pick<Cell, "verdict">[]): 0 | 1 {
+  return cells.some((c) => isHarm(c.verdict)) ? 1 : 0;
 }
 
 async function pool<T, R>(items: T[], worker: (item: T) => Promise<R>): Promise<R[]> {
@@ -129,10 +127,13 @@ export async function drill(scenario: Scenario, options: DrillOptions): Promise<
       assertSameOutcome(`${what}, with no control applied`, baseline, run);
       return { run, judgement: { verdict: "NOT_EXERCISED" as const, harmed: [], stuck: 0n } };
     }
+    const later = [...holdings.slice(at).map((h) => h[CONTRACT]!), baseline.balances[CONTRACT]!];
     const judgement = judge({
       target,
+      control,
+      exposed: control === "clawback" ? (run.clawed ?? 0n) : later.reduce((a, b) => (a > b ? a : b)),
       steps: scenario.steps,
-      failed: run.steps.filter((s) => !s.ok).map((s) => s.name),
+      failed: run.steps.filter((s) => !s.ok),
       baseline: baseline.balances,
       final: run.balances,
     });
@@ -148,7 +149,6 @@ export async function drill(scenario: Scenario, options: DrillOptions): Promise<
     );
     const { run, appliedBefore, ...judgement } = worst(tried)!;
     const exercised = judgement.verdict !== "NOT_EXERCISED";
-    const accepted = scenario.acceptedRisks.find((r) => r.target === target && r.control === control)?.reason;
     return {
       target,
       control,
@@ -156,7 +156,6 @@ export async function drill(scenario: Scenario, options: DrillOptions): Promise<
       ...judgement,
       ...(exercised && { appliedBefore }),
       points: exercised ? tried.map(({ run: _, ...point }) => point) : [],
-      ...(accepted !== undefined && { accepted }),
     };
   });
 

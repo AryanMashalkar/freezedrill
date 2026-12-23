@@ -12,8 +12,9 @@ const USAGE = `usage:
   freezedrill inspect <CODE:ISSUER> [--network mainnet|testnet|local]
 
 each control is tried before every step; --at narrows that to one step
-exit codes: 0 no harm beyond the target in the cells exercised, 1 bystanders blocked or funds stuck,
-2 tool error. Cells listed as NOT_EXERCISED were not tested and are not covered by exit code 0.`;
+exit codes: 0 no avoidable harm beyond the target in the cells exercised, 1 bystanders blocked or funds
+stuck, 2 tool error. Exit code 0 does not cover NOT_EXERCISED cells (never tested), and INHERENT cells
+still harm others: the contract's own balance was frozen or removed, which its code cannot override.`;
 
 function choose<T extends string>(value: string, allowed: T[]): T {
   if (!allowed.includes(value as T)) throw new Error(`--network must be one of: ${allowed.join(", ")}`);

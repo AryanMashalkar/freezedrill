@@ -42,6 +42,8 @@ export class InvocationError extends Error {
   constructor(
     message: string,
     readonly errors: RaisedError[] = [],
+    /** Set when the asset contract's refusal is what failed the call. */
+    readonly assetError?: number,
   ) {
     super(message);
   }

@@ -40,6 +40,16 @@ export function raisedErrors(events: xdr.DiagnosticEvent[]): RaisedError[] {
 }
 
 /**
+ * The asset contract's error code, if the invocation failed because the asset
+ * contract refused: it raised the first error and that error is what came out.
+ */
+export function assetRefusal(raw: string, errors: RaisedError[], assetContract: string): number | undefined {
+  const origin = errors[0];
+  if (origin?.contractId !== assetContract) return undefined;
+  return raw.startsWith(`HostError: Error(Contract, #${origin.code})`) ? origin.code : undefined;
+}
+
+/**
  * Turns a failed invocation into one line. Error codes are per contract (#11
  * means different things to different contracts), so the name is looked up
  * using the contract that raised it first.

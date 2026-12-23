@@ -1,6 +1,6 @@
-import { CONTRACT } from "./scenario.js";
+import { CONTRACT, type Control } from "./scenario.js";
 
-export type Verdict = "FUNDS_STUCK" | "BYSTANDERS_BLOCKED" | "CONTAINED" | "NO_EFFECT" | "NOT_EXERCISED";
+export type Verdict = "FUNDS_STUCK" | "BYSTANDERS_BLOCKED" | "INHERENT" | "CONTAINED" | "NO_EFFECT" | "NOT_EXERCISED";
 
 /** Token balances in stroops, keyed by party name and `contract`. */
 export type Balances = Record<string, bigint>;
@@ -8,8 +8,15 @@ export type Balances = Record<string, bigint>;
 export interface VerdictInput {
   target: string;
   steps: { name: string; benefits: string[] }[];
-  /** Names of the steps that failed in this cell (all succeed in the baseline). */
-  failed: string[];
+  control: Control;
+  /** The steps that failed in this cell (all succeed in the baseline). */
+  failed: { name: string; assetError?: number }[];
+  /**
+   * For the contract as target: the most of its own balance the control could
+   * take out of use (the amount clawed, or the most it holds in the baseline
+   * from the freeze onwards).
+   */
+  exposed?: bigint;
   baseline: Balances;
   final: Balances;
 }
@@ -22,6 +29,9 @@ export interface Judgement {
   stuck: bigint;
 }
 
+/** The asset contract's refusal to move a frozen (#11) or missing (#10) balance. */
+const REFUSAL: Record<Control, number> = { freeze: 11, clawback: 10 };
+
 /**
  * A party other than the target is harmed if it benefits from a failed step, or
  * ends with less than in the baseline.
@@ -29,11 +39,15 @@ export interface Judgement {
  * - FUNDS_STUCK: the contract holds more than in the baseline AND declared
  *   beneficiaries other than the target are short. stuck = min(excess, shortfall).
  * - BYSTANDERS_BLOCKED: not stuck, but someone other than the target is harmed.
+ * - INHERENT: harm from targeting the contract's own balance that its code
+ *   cannot override: every failed step failed because the asset contract
+ *   refused the frozen or removed balance, and the others lose no more than
+ *   `exposed`. Any other failure or loss keeps the verdicts above.
  * - CONTAINED: a step failed or a balance changed, but only the target is affected.
  * - NO_EFFECT: no step failed and every balance equals the baseline.
  */
 /** Worst first. NOT_EXERCISED is what a cell is when there is nothing to rank. */
-const SEVERITY: Verdict[] = ["FUNDS_STUCK", "BYSTANDERS_BLOCKED", "CONTAINED", "NO_EFFECT", "NOT_EXERCISED"];
+const SEVERITY: Verdict[] = ["FUNDS_STUCK", "BYSTANDERS_BLOCKED", "INHERENT", "CONTAINED", "NO_EFFECT", "NOT_EXERCISED"];
 
 /** The worst of several judgements of one cell; ties go to more stuck, more harmed, then the earliest. */
 export function worst<T extends Judgement>(judgements: T[]): T | undefined {
@@ -45,7 +59,7 @@ export function worst<T extends Judgement>(judgements: T[]): T | undefined {
 
 export const isHarm = (verdict: Verdict) => verdict === "FUNDS_STUCK" || verdict === "BYSTANDERS_BLOCKED";
 
-export function judge({ target, steps, failed, baseline, final }: VerdictInput): Judgement {
+export function judge({ target, control, steps, failed, baseline, final, exposed = 0n }: VerdictInput): Judgement {
   const beneficiaries = new Set(steps.flatMap((s) => s.benefits));
   beneficiaries.delete(target);
 
@@ -54,8 +68,9 @@ export function judge({ target, steps, failed, baseline, final }: VerdictInput):
     return missing > 0n ? missing : 0n;
   };
 
+  const failedNames = new Set(failed.map((f) => f.name));
   const harmed = new Set(
-    steps.filter((s) => failed.includes(s.name)).flatMap((s) => s.benefits),
+    steps.filter((s) => failedNames.has(s.name)).flatMap((s) => s.benefits),
   );
   harmed.delete(target);
   for (const name of Object.keys(baseline)) {
@@ -68,8 +83,20 @@ export function judge({ target, steps, failed, baseline, final }: VerdictInput):
   if (stuck < 0n) stuck = 0n;
 
   const changed = Object.keys(baseline).some((name) => baseline[name] !== final[name]);
+  const lost = Object.keys(baseline)
+    .filter((name) => name !== CONTRACT)
+    .reduce((sum, name) => sum + shortfall(name), 0n);
+  const inherent =
+    target === CONTRACT &&
+    (stuck > 0n || harmed.size > 0) &&
+    // A freeze can only hurt through refused transfers; a clawback can also just leave less to pay.
+    (control === "clawback" || failed.length > 0) &&
+    failed.every((f) => f.assetError === REFUSAL[control]) &&
+    lost <= exposed;
+
   const verdict: Verdict =
-    stuck > 0n ? "FUNDS_STUCK"
+    inherent ? "INHERENT"
+    : stuck > 0n ? "FUNDS_STUCK"
     : harmed.size > 0 ? "BYSTANDERS_BLOCKED"
     : failed.length > 0 || changed ? "CONTAINED"
     : "NO_EFFECT";

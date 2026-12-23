@@ -3,7 +3,7 @@ import {
   Address, Asset, AuthClawbackEnabledFlag, AuthRevocableFlag, Keypair, Operation,
   hash, nativeToScVal, xdr, type AuthFlag,
 } from "@stellar/stellar-sdk";
-import { decodeError } from "./errors.js";
+import { assetRefusal, decodeError } from "./errors.js";
 import { Chain, InvocationError, ToolError } from "./network.js";
 import { CONTRACT, fromStroops, toStroops, type Arg, type Call, type Control, type Scenario } from "./scenario.js";
 import type { Balances } from "./verdict.js";
@@ -21,6 +21,8 @@ export interface StepResult {
   /** Absent when the call failed: it was rejected in simulation, so nothing was submitted. */
   txHash?: string;
   error?: string;
+  /** Asset contract error code, when the asset contract's refusal failed the call. */
+  assetError?: number;
 }
 
 export interface Disturbance {
@@ -141,7 +143,7 @@ export class World {
         contract: this.contractId,
         contractErrors: this.binary.errors,
       });
-      throw new InvocationError(decoded, error.errors);
+      throw new InvocationError(decoded, error.errors, assetRefusal(error.message, error.errors, this.assetContract));
     }
   }
 
@@ -188,7 +190,8 @@ export class World {
         steps.push({ name: step.name, ok: true, txHash: await this.invoke(step) });
       } catch (error) {
         if (!(error instanceof InvocationError)) throw error;
-        steps.push({ name: step.name, ok: false, error: error.message });
+        const { message, assetError } = error;
+        steps.push({ name: step.name, ok: false, error: message, ...(assetError !== undefined && { assetError }) });
       }
     }
 

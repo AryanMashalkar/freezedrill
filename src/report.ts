@@ -3,10 +3,6 @@ import { fromStroops } from "./scenario.js";
 import { isHarm } from "./verdict.js";
 import { formatBalances, type Run } from "./world.js";
 
-function label(cell: Cell): string {
-  return cell.accepted === undefined ? cell.verdict : `${cell.verdict} (accepted)`;
-}
-
 function failures(cell: Cell): string {
   const failed = cell.steps.filter((s) => !s.ok);
   if (failed.length === 0) return "-";
@@ -36,15 +32,19 @@ const cellName = (c: Cell) => `${c.control} ${c.target}`;
 
 export function summary(report: Report): string {
   const total = report.cells.length;
-  const bad = report.cells.filter((c) => c.accepted === undefined && isHarm(c.verdict));
+  const bad = report.cells.filter((c) => isHarm(c.verdict));
   const skipped = report.cells.filter((c) => c.verdict === "NOT_EXERCISED");
-  const accepted = report.cells.filter((c) => c.accepted !== undefined).length;
+  const inherent = report.cells.filter((c) => c.verdict === "INHERENT");
   const notes = [
     bad.length
       ? `FAIL: ${bad.length} of ${total} cells harm someone other than the target`
-      : `PASS: no harm to anyone but the target in the ${total - skipped.length} of ${total} cells exercised`,
+      : `PASS: no avoidable harm beyond the target in the ${total - skipped.length} of ${total} cells exercised`,
   ];
-  if (accepted) notes.push(`${accepted} cells are accepted risks and not counted`);
+  if (inherent.length) {
+    notes.push(
+      `${inherent.length} INHERENT, others DO lose out but contract code cannot override the asset contract: ${inherent.map(cellName).join(", ")}`,
+    );
+  }
   if (skipped.length) {
     notes.push(`${skipped.length} NOT_EXERCISED, so not covered by this result: ${skipped.map(cellName).join(", ")}`);
   }
@@ -55,7 +55,7 @@ export function toTable(report: Report): string {
   const rows = [["TARGET", "CONTROL", "VERDICT", "BEFORE STEP", "HARMED", "STUCK", "FAILED STEPS"]];
   for (const c of report.cells) {
     const at = c.appliedBefore ?? "-";
-    rows.push([c.target, c.control, label(c), at, c.harmed.join(",") || "-", fromStroops(c.stuck), shortFailures(c)]);
+    rows.push([c.target, c.control, c.verdict, at, c.harmed.join(",") || "-", fromStroops(c.stuck), shortFailures(c)]);
   }
   return [
     `${report.scenario} on ${report.network}; baseline ok twice; each control tried before: ${report.testedPoints.join(", ")}`,
@@ -117,17 +117,13 @@ export function toMarkdown(report: Report): string {
     `Network: ${report.network}. Each control was tried before: ${report.testedPoints.map((p) => `\`${p}\``).join(", ")}.`,
     "Each row and run shows the worst of those points.",
     "",
-    `**${summary(report)}**`,
+    ...summary(report).split("\n").map((line) => `**${line}**  `),
     "",
     "| Target | Control | Verdict | Before step | Harmed | Stuck | Failed steps |",
     "| --- | --- | --- | --- | --- | --- | --- |",
     ...report.cells.map((c) =>
-      `| ${[c.target, c.control, label(c), escape(c.appliedBefore ?? "-"), c.harmed.join(", ") || "-", fromStroops(c.stuck), escape(failures(c))].join(" | ")} |`,
+      `| ${[c.target, c.control, c.verdict, escape(c.appliedBefore ?? "-"), c.harmed.join(", ") || "-", fromStroops(c.stuck), escape(failures(c))].join(" | ")} |`,
     ),
-    "",
-    ...report.cells
-      .filter((c) => c.accepted !== undefined)
-      .map((c) => `Accepted risk, ${c.control} ${c.target}: ${c.accepted}`),
     "",
     "## Runs",
     "",
