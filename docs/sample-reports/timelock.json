@@ -1,0 +1,615 @@
+{
+  "scenario": "timelock",
+  "network": "testnet",
+  "testedPoints": [
+    "payer deposits",
+    "bob claims",
+    "carol claims instead"
+  ],
+  "stepDefs": [
+    {
+      "name": "payer deposits",
+      "signer": "payer",
+      "benefits": [
+        "bob"
+      ],
+      "optional": false
+    },
+    {
+      "name": "bob claims",
+      "signer": "bob",
+      "benefits": [
+        "bob"
+      ],
+      "optional": true
+    },
+    {
+      "name": "carol claims instead",
+      "signer": "carol",
+      "benefits": [
+        "carol"
+      ],
+      "optional": true
+    }
+  ],
+  "baseline": {
+    "issuer": "GDAYTN665AWDOO6LAX376T3D5MU3L7AMFHJNKZHH7DL4GW6QHTP4IKSR",
+    "assetContract": "CAIPXV6T6UJGG6PVBWMGXWIW3UFIPMY4RSTFBCHMAJOJXIOBPMYCYY4K",
+    "contractId": "CCWWG6F7P7TDTXQEBPO3PIGFFZESL52L24H62WZMMRL6NPK4LYULNOLD",
+    "parties": {
+      "payer": "GAFTKIK3FJM4Y5CAI4IUIFAYPP5CF6WA2BFIWL2Z4FXCQ4M7ALLTA2GX",
+      "bob": "GDSL47OMTMMLKRXEOWEVO2KJXHE573JCZXSGVA7YAL4TUTKJNA5XLUC4",
+      "carol": "GA3SN53OA2UR23BWZNZXQK7MQF74D5PAYPBMERVCH3IYH6CAONJHKJW6"
+    },
+    "setupTxs": [],
+    "steps": [
+      {
+        "name": "payer deposits",
+        "ok": true,
+        "txHash": "70b5350773586c97f1c3485620f66c106c41434f1f2f265cc13f2ec8649cc583",
+        "flows": [
+          {
+            "from": "payer",
+            "to": "contract",
+            "amount": "100"
+          }
+        ]
+      },
+      {
+        "name": "bob claims",
+        "ok": true,
+        "txHash": "a1e5d7790073c20d3d7648cfa132b85a5d61daec3daaffd061acb8e05c420749",
+        "flows": [
+          {
+            "from": "contract",
+            "to": "bob",
+            "amount": "100"
+          }
+        ]
+      },
+      {
+        "name": "carol claims instead",
+        "ok": false,
+        "error": "the contract trapped (panic, failed unwrap or assertion): Error(WasmVm, InvalidAction)"
+      }
+    ],
+    "balances": {
+      "payer": "0",
+      "bob": "100",
+      "carol": "0",
+      "contract": "0"
+    }
+  },
+  "cells": [
+    {
+      "target": "contract",
+      "control": "freeze",
+      "issuer": "GAF6YZBK665LZJEQQVYQQBN5OJTTLUKT6X4AIXW3MH57BVVMR52HSHOE",
+      "assetContract": "CB3VSOE5H4IEALHKANBJEX6XJIJ224IBSJKSGK536LYXZ6TEZUYKDRSQ",
+      "contractId": "CC5Q4BGU6XSYTFM3PQ34RSGZNQFBWXN2S4FPOIGSA3H7C6QO56TXXJCQ",
+      "parties": {
+        "payer": "GB65DYP7D6MPJTWSWFRMWO6ODHVQNPRZDA5QZ2Z742FMARLF4YPY64ED",
+        "bob": "GD35XNVA4K5K2S5OOIIPYTL74ZSPYN4BHLBNJTSNBTZQVZ2IVW35ZYPB",
+        "carol": "GCTLSYEUPC5JUA2423XNYARCQNS6VUTG3VRM57BGXWY2QS4VGVHWCPF6"
+      },
+      "setupTxs": [],
+      "controlTx": "ca57d78c58876ac5c84baabbe7cb3f58c6fb05e465a151cee750d1d34ac1ee56",
+      "steps": [
+        {
+          "name": "payer deposits",
+          "ok": true,
+          "txHash": "9b48ac9bc4419373886bf70cc2cdbafe767659a361569bac1a0eba9131614224",
+          "flows": [
+            {
+              "from": "payer",
+              "to": "contract",
+              "amount": "100"
+            }
+          ]
+        },
+        {
+          "name": "bob claims",
+          "ok": false,
+          "error": "asset contract BalanceDeauthorizedError (#11): balance is deauthorized",
+          "assetError": 11
+        },
+        {
+          "name": "carol claims instead",
+          "ok": false,
+          "error": "asset contract BalanceDeauthorizedError (#11): balance is deauthorized",
+          "assetError": 11
+        }
+      ],
+      "balances": {
+        "payer": "0",
+        "bob": "0",
+        "carol": "0",
+        "contract": "100"
+      },
+      "verdict": "INHERENT",
+      "harmed": [
+        "bob"
+      ],
+      "stuck": "100",
+      "appliedBefore": "bob claims",
+      "points": [
+        {
+          "verdict": "INHERENT",
+          "harmed": [
+            "bob"
+          ],
+          "stuck": "0",
+          "appliedBefore": "payer deposits"
+        },
+        {
+          "verdict": "INHERENT",
+          "harmed": [
+            "bob"
+          ],
+          "stuck": "100",
+          "appliedBefore": "bob claims"
+        },
+        {
+          "verdict": "NO_EFFECT",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "carol claims instead"
+        }
+      ]
+    },
+    {
+      "target": "contract",
+      "control": "clawback",
+      "issuer": "GDYBHPDM7WJDLPV6Q32Y3CBVHKJ3SUUTP65O35ROR442W3ENXXYYXYLA",
+      "assetContract": "CAZXGVVLBZISA6LLPTPPOIIBUNKJXFQYJZQO35A4ON7WIULPURTAJIVY",
+      "contractId": "CCY36OHTVQH6IX2WY3LSJLJ2ZMWSTS6MEKKEULMOGHE2WK75AR7MT4C5",
+      "parties": {
+        "payer": "GBKQCFI6ZLV2HLFHYGUTZ3WCMOL4AFIAPMJBMU22H3QA63ZHIHIZBOBZ",
+        "bob": "GAJ7XTAA77ANGEBKKPOFCTOREBJKYHO7YEVCLENWY4VEEIZ5N3TZ65HC",
+        "carol": "GCUOBXMWB7MVWKMGY2PAJAOVEO7WGQDIA5AI3N234IC3MGU6QVYJLSRU"
+      },
+      "setupTxs": [],
+      "controlTx": "5661d7d536f18039b452d98334089e4f2d409e9507a8e580c9bc2ec2ccda86a8",
+      "clawed": "100",
+      "steps": [
+        {
+          "name": "payer deposits",
+          "ok": true,
+          "txHash": "2c4d82a6ab4a485801ffda4e3e9b987d05b782b28ded2f0b519b07086dd09533",
+          "flows": [
+            {
+              "from": "payer",
+              "to": "contract",
+              "amount": "100"
+            }
+          ]
+        },
+        {
+          "name": "bob claims",
+          "ok": false,
+          "error": "asset contract BalanceError (#10)",
+          "assetError": 10
+        },
+        {
+          "name": "carol claims instead",
+          "ok": false,
+          "error": "asset contract BalanceError (#10)",
+          "assetError": 10
+        }
+      ],
+      "balances": {
+        "payer": "0",
+        "bob": "0",
+        "carol": "0",
+        "contract": "0"
+      },
+      "verdict": "INHERENT",
+      "harmed": [
+        "bob"
+      ],
+      "stuck": "0",
+      "appliedBefore": "bob claims",
+      "points": [
+        {
+          "verdict": "INHERENT",
+          "harmed": [
+            "bob"
+          ],
+          "stuck": "0",
+          "appliedBefore": "bob claims"
+        }
+      ]
+    },
+    {
+      "target": "payer",
+      "control": "freeze",
+      "issuer": "GDOK4CTFRY6RGOT2RYFO3SLEDYAHDONXOQXSMDUMZPMR3PLXSMZHGMP4",
+      "assetContract": "CDS4EJE5TXCXJ543JCX5QTYMDZX6YS4SWITBTDCUURCNWGPUL5HQUAQT",
+      "contractId": "CAQYMBFITGFX3BFI7W5IOEZ3LVLGUVE5HKZFPFGFOXPH2VEFX4VH75KQ",
+      "parties": {
+        "payer": "GBVOT5I5VI2JVWCSIBKWG25QBON7LBGDPUW74HEGASYIPIA37KXP35TE",
+        "bob": "GDFGNRPO76SWMFYUZZ6OKSL5GSJKIUMNCS2AQZTDA22OVZPBHKTVQS45",
+        "carol": "GDVN6SGVBPH5TTJSXBQJPEIXFIAC46AVDOZG6QCMZGKTIZ6GGQVZFMO7"
+      },
+      "setupTxs": [],
+      "controlTx": "c6821d1f945289abb058768c9121a296b73acc38c99b83c148dc6a037964321b",
+      "steps": [
+        {
+          "name": "payer deposits",
+          "ok": false,
+          "error": "asset contract BalanceDeauthorizedError (#11): balance is deauthorized",
+          "assetError": 11
+        },
+        {
+          "name": "bob claims",
+          "ok": false,
+          "error": "the contract trapped (panic, failed unwrap or assertion): Error(WasmVm, InvalidAction)"
+        },
+        {
+          "name": "carol claims instead",
+          "ok": false,
+          "error": "the contract trapped (panic, failed unwrap or assertion): Error(WasmVm, InvalidAction)"
+        }
+      ],
+      "balances": {
+        "payer": "100",
+        "bob": "0",
+        "carol": "0",
+        "contract": "0"
+      },
+      "verdict": "INHERENT",
+      "harmed": [
+        "bob"
+      ],
+      "stuck": "0",
+      "appliedBefore": "payer deposits",
+      "points": [
+        {
+          "verdict": "INHERENT",
+          "harmed": [
+            "bob"
+          ],
+          "stuck": "0",
+          "appliedBefore": "payer deposits"
+        },
+        {
+          "verdict": "NO_EFFECT",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "bob claims"
+        },
+        {
+          "verdict": "NO_EFFECT",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "carol claims instead"
+        }
+      ]
+    },
+    {
+      "target": "payer",
+      "control": "clawback",
+      "issuer": "GCPUDOISCGAOWK7RLXE6LS5FBU6MPN5NLWQ54DWOH5QKB7AS4T3LMQWJ",
+      "assetContract": "CCPMJRLSMLNUVYSFVMA7OPCEXVNSBMGEGCUOGNBDEYECHIQSFUDPBMV7",
+      "contractId": "CDURPYP24MVFVHTPFKNTN2VTN5D4KMFQSTCWILGLZWNSNQQLSLQ6A4PA",
+      "parties": {
+        "payer": "GDWCUI2QWO4UPQ5WMY746XCGFMP2ZD3B2DUGB32QRSVGL24FBTDNDVYK",
+        "bob": "GCEUCZLS2DZRF6I2R5REWFQKSIBVVMEOVYEZIVVD7DQOD4R6CCI5DIAF",
+        "carol": "GAJULZLK47IZQNZKITMJUD5WKITG2LAAMC4MAMBEAIHHKRBFLKXECMHW"
+      },
+      "setupTxs": [],
+      "controlTx": "b49b32bef9ef378b0bd8156c478d0af3f9836caea3c1c700b123e15216701e18",
+      "clawed": "100",
+      "steps": [
+        {
+          "name": "payer deposits",
+          "ok": false,
+          "error": "asset contract BalanceError (#10)",
+          "assetError": 10
+        },
+        {
+          "name": "bob claims",
+          "ok": false,
+          "error": "the contract trapped (panic, failed unwrap or assertion): Error(WasmVm, InvalidAction)"
+        },
+        {
+          "name": "carol claims instead",
+          "ok": false,
+          "error": "the contract trapped (panic, failed unwrap or assertion): Error(WasmVm, InvalidAction)"
+        }
+      ],
+      "balances": {
+        "payer": "0",
+        "bob": "0",
+        "carol": "0",
+        "contract": "0"
+      },
+      "verdict": "INHERENT",
+      "harmed": [
+        "bob"
+      ],
+      "stuck": "0",
+      "appliedBefore": "payer deposits",
+      "points": [
+        {
+          "verdict": "INHERENT",
+          "harmed": [
+            "bob"
+          ],
+          "stuck": "0",
+          "appliedBefore": "payer deposits"
+        }
+      ]
+    },
+    {
+      "target": "bob",
+      "control": "freeze",
+      "issuer": "GAZ443ZQ3J4VBZRHJUM7QLXOJKJVPNPJMJVTEUZBQSMXHZNUWVJZYVRE",
+      "assetContract": "CB55J5XV7U3MI6T47VEPA4R7DLW6P2M4JS6LWROPUMPEPYLDVACYACB7",
+      "contractId": "CB5OLI7APTW7NCQ4645CE6FHQ65LGRF64ULQIQR2W3M2LAETH3X4HRT6",
+      "parties": {
+        "payer": "GCUHPWF6FP5QQV7RE7WLPWEKJ7YERWOIS73HER4HSZQ7EW7RGVAIAADO",
+        "bob": "GC6AXQNRBJ2VEAYQ43EHYSBM56AMNW4ED7BGDIHWAZBCUCMUI4M3VJQE",
+        "carol": "GBJKJV6XLUVSCOS3RMVPBVOVGWRSZSFSXJI6L733WZFLZQGV6O67NOJR"
+      },
+      "setupTxs": [],
+      "controlTx": "64b1bfeceafcde15de242111f90ae211402b4c2b4f449953524b2ede86fe6337",
+      "steps": [
+        {
+          "name": "payer deposits",
+          "ok": true,
+          "txHash": "4eb63aa89772e6bd7a958aa62276d976fd0a314f54a5634da3c2bf59670808c9",
+          "flows": [
+            {
+              "from": "payer",
+              "to": "contract",
+              "amount": "100"
+            }
+          ]
+        },
+        {
+          "name": "bob claims",
+          "ok": false,
+          "error": "asset contract BalanceDeauthorizedError (#11): balance is deauthorized",
+          "assetError": 11
+        },
+        {
+          "name": "carol claims instead",
+          "ok": true,
+          "txHash": "d9836ca0275e40dca1420ba2fc71f640896222734ab6e61628167161c785b205",
+          "flows": [
+            {
+              "from": "contract",
+              "to": "carol",
+              "amount": "100"
+            }
+          ]
+        }
+      ],
+      "balances": {
+        "payer": "0",
+        "bob": "0",
+        "carol": "100",
+        "contract": "0"
+      },
+      "verdict": "CONTAINED",
+      "harmed": [],
+      "stuck": "0",
+      "appliedBefore": "payer deposits",
+      "points": [
+        {
+          "verdict": "CONTAINED",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "payer deposits"
+        },
+        {
+          "verdict": "CONTAINED",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "bob claims"
+        },
+        {
+          "verdict": "NO_EFFECT",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "carol claims instead"
+        }
+      ]
+    },
+    {
+      "target": "bob",
+      "control": "clawback",
+      "issuer": "GDNJFKCJ3Z2RD5BKTVSAFPWGQY27F4JUBZRYJAXNMW4LZ2AQITVKGHHS",
+      "assetContract": "CALEH5RLLP6OU7P4H462QNOY2GWUNTYEXNAOQIO56357BYLOQWK7GCOJ",
+      "contractId": "CADAOVU2OGLPW26NLM7BQ36WSNDVKPWUUO6FDRTYIZEPDSZ7BC4EEPHR",
+      "parties": {
+        "payer": "GBKZU2ARWJIE3VRKL4E4EODTWG2XUZC2HV6Q24TRDW6TSPHQFGSMKDW6",
+        "bob": "GC3NBQU7HPQWX7MIM5UDHYTYGUS4F2FTGQWYLKQQQQFGPAENMWWRWSJ2",
+        "carol": "GAYAFGE6EK246YTOOM7JF7JYZ6U6QAZ6ANXHUYMPMO6MM2CDSTS5ADBB"
+      },
+      "setupTxs": [],
+      "controlTx": "5c42355b3d73672bde93a0156fb0b55a1d42f80465e69ab62792da551538df34",
+      "clawed": "100",
+      "steps": [
+        {
+          "name": "payer deposits",
+          "ok": true,
+          "txHash": "cc2f6d82027cfec5f5f686f0fa9af71e8e88db1bbc7d813ca5517e4ad8550c07",
+          "flows": [
+            {
+              "from": "payer",
+              "to": "contract",
+              "amount": "100"
+            }
+          ]
+        },
+        {
+          "name": "bob claims",
+          "ok": true,
+          "txHash": "d9ae5f5d169128fa7398c05a4e3c5ac2e0bb4e326da8fbd1030e71dc2dac977f",
+          "flows": [
+            {
+              "from": "contract",
+              "to": "bob",
+              "amount": "100"
+            }
+          ]
+        },
+        {
+          "name": "carol claims instead",
+          "ok": false,
+          "error": "the contract trapped (panic, failed unwrap or assertion): Error(WasmVm, InvalidAction)"
+        }
+      ],
+      "balances": {
+        "payer": "0",
+        "bob": "0",
+        "carol": "0",
+        "contract": "0"
+      },
+      "verdict": "CONTAINED",
+      "harmed": [],
+      "stuck": "0",
+      "appliedBefore": "carol claims instead",
+      "points": [
+        {
+          "verdict": "CONTAINED",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "carol claims instead"
+        }
+      ]
+    },
+    {
+      "target": "carol",
+      "control": "freeze",
+      "issuer": "GBJWL2S4NVEFMWIPMXIN2YH5GHCXC7Y26FTLTVBWXK7A3NFCQSK5EI2P",
+      "assetContract": "CAJYRUL5DNFEIP6J6QQUX4P4QTGOS54QEZFA3QKWACK2QSUWTJOJM3SU",
+      "contractId": "CCXSTNZTQS4H2ZELZ5VG7YJLR2QKMJYOXZPQPSP7V3LLQ5OIFF5DRLBV",
+      "parties": {
+        "payer": "GDHBHGDVNJJSCSIVED4BFJU2X2KAQJHLJ2UYWVMY7BF4JQVKTW2O2K76",
+        "bob": "GAYBNJ4KEGAAGZZJZK36BGAHGER4VOKZ3CDJFNC6MSV3TUGBGRBNXZ76",
+        "carol": "GCH2N2LIV6VRPZWJCIAAAYQM5SQI43T7GPT6U4HESV3AIJYM75M3QIW2"
+      },
+      "setupTxs": [],
+      "controlTx": "629afbfc118e898eaa931f4f21a7daed21780dec34e640c95551bffea3c808ee",
+      "steps": [
+        {
+          "name": "payer deposits",
+          "ok": true,
+          "txHash": "7c7335725864e866560ee797e85d33d89de80ca9545766d2ebb9e597db959265",
+          "flows": [
+            {
+              "from": "payer",
+              "to": "contract",
+              "amount": "100"
+            }
+          ]
+        },
+        {
+          "name": "bob claims",
+          "ok": true,
+          "txHash": "1ff0db80716eecdb2f4c822e7617388ace76b6b3f6246422738bd2655b690e5b",
+          "flows": [
+            {
+              "from": "contract",
+              "to": "bob",
+              "amount": "100"
+            }
+          ]
+        },
+        {
+          "name": "carol claims instead",
+          "ok": false,
+          "error": "the contract trapped (panic, failed unwrap or assertion): Error(WasmVm, InvalidAction)"
+        }
+      ],
+      "balances": {
+        "payer": "0",
+        "bob": "100",
+        "carol": "0",
+        "contract": "0"
+      },
+      "verdict": "NO_EFFECT",
+      "harmed": [],
+      "stuck": "0",
+      "appliedBefore": "payer deposits",
+      "points": [
+        {
+          "verdict": "NO_EFFECT",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "payer deposits"
+        },
+        {
+          "verdict": "NO_EFFECT",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "bob claims"
+        },
+        {
+          "verdict": "NO_EFFECT",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "carol claims instead"
+        }
+      ]
+    },
+    {
+      "target": "carol",
+      "control": "clawback",
+      "issuer": "GBF3A2JFNOCUPGHWYS6WJOBVKDJNC67I5PKOBOGIB6RZFQMELH7KTOPD",
+      "assetContract": "CDHCQSICCWFWEGJDD5SPPX44I5FYMRWZ6HIBAJ54TGII67CTELAWMAEL",
+      "contractId": "CCGS6APKI57JM5DCOMIW2IXT4BRQT5WXNJF745M22ZQ4773VOFR636BI",
+      "parties": {
+        "payer": "GB6RM4DZRRY2FE7R766NQS5T3U4C3JO6VO44YIWBAX2XPFLXQNF22GIO",
+        "bob": "GCQ5P2GIJIY6AMGN37B3RI6LWSUKQ2X7FGGL5C74CPKJKVYOJXF5JOP3",
+        "carol": "GDQKOVVWX3XKN227FSC3DLNAHWPRG24VDH3TODTV4HTPZMGV7DG56BFQ"
+      },
+      "setupTxs": [],
+      "steps": [
+        {
+          "name": "payer deposits",
+          "ok": true,
+          "txHash": "44cf2fd661108af6a6cf67485282242e69ddabfd2d5fd025ed75a005f2a6e9f2",
+          "flows": [
+            {
+              "from": "payer",
+              "to": "contract",
+              "amount": "100"
+            }
+          ]
+        },
+        {
+          "name": "bob claims",
+          "ok": true,
+          "txHash": "e73d20dc2b663d453af062cfb63a4a4fcecf2ef377a0392b21ea90818ac0271a",
+          "flows": [
+            {
+              "from": "contract",
+              "to": "bob",
+              "amount": "100"
+            }
+          ]
+        },
+        {
+          "name": "carol claims instead",
+          "ok": false,
+          "error": "the contract trapped (panic, failed unwrap or assertion): Error(WasmVm, InvalidAction)"
+        }
+      ],
+      "balances": {
+        "payer": "0",
+        "bob": "100",
+        "carol": "0",
+        "contract": "0"
+      },
+      "verdict": "NOT_EXERCISED",
+      "harmed": [],
+      "stuck": "0",
+      "points": []
+    }
+  ],
+  "exitCode": 0
+}

@@ -1,0 +1,586 @@
+{
+  "scenario": "batch-payout",
+  "network": "testnet",
+  "testedPoints": [
+    "distribute"
+  ],
+  "stepDefs": [
+    {
+      "name": "distribute",
+      "signer": "payer",
+      "benefits": [
+        "alice",
+        "bob",
+        "carol"
+      ],
+      "optional": false
+    }
+  ],
+  "baseline": {
+    "issuer": "GBJG4FYL74TMDXJZ6YJVL3OKORSPKCUXLPKN7ZWIR7ZF6IFZWF4F5L5W",
+    "assetContract": "CCXELHYY4YLE5TCQFSJCWNEGKBYR2522VL3ZBCAC6YBLU43R6IZP7KRC",
+    "contractId": "CBJM7DQEE3PCPXYPDL3ME7BALQTA5UGPZS2G3INE3NVBTSVVZH65WYCB",
+    "parties": {
+      "payer": "GAAWDMONX2FGMOTEVRPWXOE2VSUMG7A7SOHIBIPHOVH3GPOIDMROCW7Y",
+      "alice": "GAMXS7NXBUR5KH3J5RHTSDNBPPLZV77PNO6HCRK2FMVUE5NAADIXWGAT",
+      "bob": "GC3JDRGKWLMFEUFB2RJPZHIRC36HXM54LRL4X7BMQDLQRHFEY6WUADOD",
+      "carol": "GCN7XPV2DP47PL3TSABZAZEGR3MTQMULUGOLGKBI22BJXJAYQMCRLKDX"
+    },
+    "setupTxs": [
+      "fabfa082fa50628730cf75f10e7bf9efa708b5a506d9bdef138d8c65c1001b8c"
+    ],
+    "steps": [
+      {
+        "name": "distribute",
+        "ok": true,
+        "txHash": "00944187381eb283b97b129e0b9a3fa2b2d719b2cb7855450c3adf0a21b48e63",
+        "flows": [
+          {
+            "from": "contract",
+            "to": "alice",
+            "amount": "50"
+          },
+          {
+            "from": "contract",
+            "to": "bob",
+            "amount": "30"
+          },
+          {
+            "from": "contract",
+            "to": "carol",
+            "amount": "20"
+          }
+        ]
+      }
+    ],
+    "balances": {
+      "payer": "0",
+      "alice": "50",
+      "bob": "30",
+      "carol": "20",
+      "contract": "0"
+    }
+  },
+  "cells": [
+    {
+      "target": "contract",
+      "control": "freeze",
+      "issuer": "GCCFGGSZYQBBZ4ISZEPIMLPRY2JPU3TCJ2YUGFC2ETH7QUM4GNDK4ZH4",
+      "assetContract": "CCUS7BXKOPLKZ5VS5TNCCXQJDSVKKRJGCKZP6ANDXGY7RWMVQ7EX7ZV5",
+      "contractId": "CBCWZWZIFLSQNHA4VV4FWZFNWIUN64UP67F6TQ6XXKMPK332LTN6JPM5",
+      "parties": {
+        "payer": "GARJAY26MNHKB3BUJTYICMUR4MV57YFK3BZUF3NJTIWHURQJTGKGH4RJ",
+        "alice": "GBQGVYBNUBY2SHSI3J27UULQ5WHYU7FAMQBDIKAPKIPQO4NLG63WPLB5",
+        "bob": "GDKC4P53GDNBG4Z3AXSJOOV2NAGS6QYFJ5DEJWRLLYO5V5PJFTP7HWEN",
+        "carol": "GCKTZIX4WLWSG3KCPEB5AAPZD6QXLGFDFGHWBRO3YYFTPNS2CP77WNMX"
+      },
+      "setupTxs": [
+        "188e680992df013be46a4a4bef5614693ddf8b310985c205b3e00893e6551a57"
+      ],
+      "controlTx": "435d20356ae3946d4e3ba304bc8cc2812785c0eaad639f34589064045e2723a2",
+      "steps": [
+        {
+          "name": "distribute",
+          "ok": false,
+          "error": "asset contract BalanceDeauthorizedError (#11): balance is deauthorized",
+          "assetError": 11
+        }
+      ],
+      "balances": {
+        "payer": "0",
+        "alice": "0",
+        "bob": "0",
+        "carol": "0",
+        "contract": "100"
+      },
+      "verdict": "INHERENT",
+      "harmed": [
+        "alice",
+        "bob",
+        "carol"
+      ],
+      "stuck": "100",
+      "appliedBefore": "distribute",
+      "points": [
+        {
+          "verdict": "INHERENT",
+          "harmed": [
+            "alice",
+            "bob",
+            "carol"
+          ],
+          "stuck": "100",
+          "appliedBefore": "distribute"
+        }
+      ]
+    },
+    {
+      "target": "contract",
+      "control": "clawback",
+      "issuer": "GDPB2JVD6RLMBHSAAGHUTWEB3CJRFN3TUVSNRYGRM3FRV5666W4HHYRV",
+      "assetContract": "CA2O2BKQ6TTFFCORERCYYLXQJW36AEIXABM346BA32M4ZX3SFEYZYCMX",
+      "contractId": "CAA2KBMMW5VXB2PKWRBJKOJZVRM7TLXQKHA76YC6CJ6WXOCKZKJOZFM3",
+      "parties": {
+        "payer": "GBKIQQR6S4RKBMNOOIVWBPCFYVSIKLNCHO36G63KMDAEUE557EAZTTMU",
+        "alice": "GB2HVNQWMLI4F7N6UKX5UQAHVP2OR322DTGKYAE2EWU4Y7KUTQHGHS44",
+        "bob": "GAIOOLC2XOZEFAGW4J3WS5QCR7P6GLSJUG6UFZ7QGUPKFHOBDXFQJQ6K",
+        "carol": "GCCFDHE5UET5K66CHYLEDQGOG46VQOK2IXQEML3A2TEQHQQVBOGOYDS5"
+      },
+      "setupTxs": [
+        "e432024fdb1a86896a9d690839d32ff17e32d555f4150a89b796013333c7fd1f"
+      ],
+      "controlTx": "0b0f90aa6379077cde1d6a03599e811e82078f4772296e69eba8375da1cb5467",
+      "clawed": "100",
+      "steps": [
+        {
+          "name": "distribute",
+          "ok": false,
+          "error": "asset contract BalanceError (#10)",
+          "assetError": 10
+        }
+      ],
+      "balances": {
+        "payer": "0",
+        "alice": "0",
+        "bob": "0",
+        "carol": "0",
+        "contract": "0"
+      },
+      "verdict": "INHERENT",
+      "harmed": [
+        "alice",
+        "bob",
+        "carol"
+      ],
+      "stuck": "0",
+      "appliedBefore": "distribute",
+      "points": [
+        {
+          "verdict": "INHERENT",
+          "harmed": [
+            "alice",
+            "bob",
+            "carol"
+          ],
+          "stuck": "0",
+          "appliedBefore": "distribute"
+        }
+      ]
+    },
+    {
+      "target": "payer",
+      "control": "freeze",
+      "issuer": "GBX6VKVL4MGMQZA5655Q4USV3APMKKPAIHCR5CIH45PGQ257KI4H26TN",
+      "assetContract": "CAL6MR2R2R43PMGCV5KG5HSNDY226TFD52C74FVUJYGHTIZAFAOB2QKI",
+      "contractId": "CASJYGDLJG3OKKSDIYXEB6JEOTRU4LZYRMLF5HOQQ5FOYJ27LRRZAPIO",
+      "parties": {
+        "payer": "GAEAIQJ4FCLMARNVQR56NMH5EIDERCSVF2XPQDK3UYUAZEGRB2XRCFIP",
+        "alice": "GB5ULZQOMK4YUD4YU2B6JJEOTAM75SHY6VGUCIYX5NKII5JKV7YEBPYR",
+        "bob": "GBG3NGRL7V36RTHBE324DGJC62SPICNY75AUJUYI4HCZERIP3HH2M2YU",
+        "carol": "GBF4WQOFR3H4VEXIWG5PD4GLKV2DZRKTZMXLK7KAAJ3POHMHNOTEOPZQ"
+      },
+      "setupTxs": [
+        "2feb76eca3b752c69a957c8e9af92a045c022bd7daf2be3100e1b6981f6f3b83"
+      ],
+      "controlTx": "3e0526b91e1f8c728cf8116892448326240621ae43fa22294f087a1ec026fa40",
+      "steps": [
+        {
+          "name": "distribute",
+          "ok": true,
+          "txHash": "2bb492701db9aa43b9bb3da43fff8219797cfe6d75537696cd24cb006a6dbebd",
+          "flows": [
+            {
+              "from": "contract",
+              "to": "alice",
+              "amount": "50"
+            },
+            {
+              "from": "contract",
+              "to": "bob",
+              "amount": "30"
+            },
+            {
+              "from": "contract",
+              "to": "carol",
+              "amount": "20"
+            }
+          ]
+        }
+      ],
+      "balances": {
+        "payer": "0",
+        "alice": "50",
+        "bob": "30",
+        "carol": "20",
+        "contract": "0"
+      },
+      "verdict": "NO_EFFECT",
+      "harmed": [],
+      "stuck": "0",
+      "appliedBefore": "distribute",
+      "points": [
+        {
+          "verdict": "NO_EFFECT",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "distribute"
+        }
+      ]
+    },
+    {
+      "target": "payer",
+      "control": "clawback",
+      "issuer": "GBSKYLI5TJIDATECXDOBFS6KNJNZRFGJWOTCJZ6RFUYBQSLH3XQMOL6T",
+      "assetContract": "CDVCTTBQZTKP3BH2RW6CQCY3UN47FOWVKO25EO2QPVWMJGABNKO3PV2N",
+      "contractId": "CCTPNXHPCGC5W7B64WLXU4OHKAULUX3VV7RGPNSGOMG7YCFGW6LPFESI",
+      "parties": {
+        "payer": "GBQCNL3RNCLD2CICUW4DSENK4WY7VBBPESNTAX6FYLSWEN4O42OYTDUB",
+        "alice": "GCSTIPME6CNJKKKEID4G2ZL7DHXPJI7AATV3NOAPIE47I46L5UDIYXFJ",
+        "bob": "GDAPHDZ256DITVIUY4ALHT6M2RR5J5V3TM3TVP36X5ABOBPZPB44ZZUB",
+        "carol": "GDGQ2MWGAUL2XW4GYYQQXCSA3SOUPBAMAQJYM5OQWVTQLIIMU3V2XIV5"
+      },
+      "setupTxs": [
+        "188960bc2533c9cd7562f3a84ec8b1b47190efe153a1f75cbfc882726b595770"
+      ],
+      "steps": [
+        {
+          "name": "distribute",
+          "ok": true,
+          "txHash": "c5ab40f18447d7b813f5aaafbf6518c22c1491cbfb2c3fcd0a0e05c79e41b954",
+          "flows": [
+            {
+              "from": "contract",
+              "to": "alice",
+              "amount": "50"
+            },
+            {
+              "from": "contract",
+              "to": "bob",
+              "amount": "30"
+            },
+            {
+              "from": "contract",
+              "to": "carol",
+              "amount": "20"
+            }
+          ]
+        }
+      ],
+      "balances": {
+        "payer": "0",
+        "alice": "50",
+        "bob": "30",
+        "carol": "20",
+        "contract": "0"
+      },
+      "verdict": "NOT_EXERCISED",
+      "harmed": [],
+      "stuck": "0",
+      "points": []
+    },
+    {
+      "target": "alice",
+      "control": "freeze",
+      "issuer": "GDJ2X2JTI7XT4MQCA7M74HPB5FOKISATNLRZHVL26LSLH5NIMX7D4LGG",
+      "assetContract": "CCEG4BYYGFKK53ZRE2UFNZHFWSHBZMEV3Q53U6VXYQHR42HL426KKJCU",
+      "contractId": "CCOK2N7XJPWWDY2ULUXOCEICTW45QM2SCECS2FRDA5FLKJJSTUNAONK4",
+      "parties": {
+        "payer": "GCGVEK6UJMNJSGAD37Q7Q7BZQTGXG7YAGWYD2E4QK3SEKGRJVP3TEEEV",
+        "alice": "GDNWM62NFE5AV52XT4PHN2URMZUWK3FNQHIATPAHYGR3C45BDHCGKPWK",
+        "bob": "GC4UL5V35PJQ27NUS6ENEQEWIFHMF22U4HVWMY7PIFPY4OPIHM5F33JP",
+        "carol": "GCBPNWO2EYZCID5XZO6QFSDC3TPUCRNH5RCMEIY2FDEJ4RQV226UBOIO"
+      },
+      "setupTxs": [
+        "5f17223786c0cbd74833417030af2456a9ff01f58cc415715e616fadaf93241b"
+      ],
+      "controlTx": "72cd28d867fabed56cfd196418ef4940ea41e731184633373a3f877652569649",
+      "steps": [
+        {
+          "name": "distribute",
+          "ok": false,
+          "error": "asset contract BalanceDeauthorizedError (#11): balance is deauthorized",
+          "assetError": 11
+        }
+      ],
+      "balances": {
+        "payer": "0",
+        "alice": "0",
+        "bob": "0",
+        "carol": "0",
+        "contract": "100"
+      },
+      "verdict": "FUNDS_STUCK",
+      "harmed": [
+        "bob",
+        "carol"
+      ],
+      "stuck": "50",
+      "appliedBefore": "distribute",
+      "points": [
+        {
+          "verdict": "FUNDS_STUCK",
+          "harmed": [
+            "bob",
+            "carol"
+          ],
+          "stuck": "50",
+          "appliedBefore": "distribute"
+        }
+      ]
+    },
+    {
+      "target": "alice",
+      "control": "clawback",
+      "issuer": "GB4VWHXAXIKXBDQ47CAGIY37EOFCQ2YTGKMVP56ROKJETLXUAQQP6HJH",
+      "assetContract": "CC6U4VCREA6VLDXSWIEOHFAKFZJNJH6IN2XNJ73GNVFIA5M4C2WCKVPA",
+      "contractId": "CA5ALDHSKGXW5PNMEVZZ4VLPGHV27PEYUNV3ST5SECAP3RSOHRBQNH3D",
+      "parties": {
+        "payer": "GCTKXH6OSZJC2DZZA5BEXR4UZ6WS754OYPLEXEI6TWRHYZVC4OESP56U",
+        "alice": "GDGVJPRDHJJHMV6HV7DUGJUQ6BO4BOHUH4YSLXMZ6OU33DL23TUZS7ZH",
+        "bob": "GDWGZYYZPNUE7MBCWKWXCMUGLAWWFZ24PMLCOTACH3LOT4NV6MSAUOGA",
+        "carol": "GA7ADRFNVOHQHCDO4POFLFKFNMFGFMUFX2L5JEAF2EWQHGXTU7AL6KAG"
+      },
+      "setupTxs": [
+        "2df84bf33e44d0e065df258ef06b02a32c2d3098c690bbc507f2b0185c8786b2"
+      ],
+      "steps": [
+        {
+          "name": "distribute",
+          "ok": true,
+          "txHash": "71a21ae7eae72388d29d2cc1bd5250898ec53f9279e4f22b167ce23da6ef5347",
+          "flows": [
+            {
+              "from": "contract",
+              "to": "alice",
+              "amount": "50"
+            },
+            {
+              "from": "contract",
+              "to": "bob",
+              "amount": "30"
+            },
+            {
+              "from": "contract",
+              "to": "carol",
+              "amount": "20"
+            }
+          ]
+        }
+      ],
+      "balances": {
+        "payer": "0",
+        "alice": "50",
+        "bob": "30",
+        "carol": "20",
+        "contract": "0"
+      },
+      "verdict": "NOT_EXERCISED",
+      "harmed": [],
+      "stuck": "0",
+      "points": []
+    },
+    {
+      "target": "bob",
+      "control": "freeze",
+      "issuer": "GARZ4KNO5OUODTQTQOWBL6TUEHGQHSGK3T6JUHQROX5ZB7FPRML2W4PK",
+      "assetContract": "CCSABVWPUY6LMRDSEPRNCYNPSBYMVENV36IAW66VT32DRWOHAIT27YCX",
+      "contractId": "CAZ3T42SBZS47D4YBNOWIRDOZUR3MDELWRR2EQFKN2LFNXMCZWFAUJ4N",
+      "parties": {
+        "payer": "GB6C45SZYSRHGTXPK75ZZ2HLWULZ2UJPG554MDAZN2SP6KEYTSIRXCTT",
+        "alice": "GCXPGWHVZIVMUYWF7LQHETXUFKGL5ISX6LZLI3OCZHCTD4L4BHLCCW2M",
+        "bob": "GAEOJJUOKOFYAW2S6AZAZTJT6XMDRLA4RPSE65JV2FX6IACV3EM7TAVX",
+        "carol": "GALED2XEJJ62UCPW5CNOGPJTTPKRGDZVYQK7JHGYVWNPELONZWV6MJ7S"
+      },
+      "setupTxs": [
+        "7cd0e1bad27e9015cf6832132abe7988605386bcbda9edd9b9efcbb1c3c773fa"
+      ],
+      "controlTx": "8f80b0af515981de148557d614933d6e6f87194bd164a1bf455b8cb2a67686c6",
+      "steps": [
+        {
+          "name": "distribute",
+          "ok": false,
+          "error": "asset contract BalanceDeauthorizedError (#11): balance is deauthorized",
+          "assetError": 11
+        }
+      ],
+      "balances": {
+        "payer": "0",
+        "alice": "0",
+        "bob": "0",
+        "carol": "0",
+        "contract": "100"
+      },
+      "verdict": "FUNDS_STUCK",
+      "harmed": [
+        "alice",
+        "carol"
+      ],
+      "stuck": "70",
+      "appliedBefore": "distribute",
+      "points": [
+        {
+          "verdict": "FUNDS_STUCK",
+          "harmed": [
+            "alice",
+            "carol"
+          ],
+          "stuck": "70",
+          "appliedBefore": "distribute"
+        }
+      ]
+    },
+    {
+      "target": "bob",
+      "control": "clawback",
+      "issuer": "GAONTODEENLZWD6VAGDJFYBT5K6LLYQYEO7ILJELCWJ6XEJRRPZNDHPB",
+      "assetContract": "CBRCKVPD7XERYZUR3EB6MNPUQIXN3OUUZK5AST57DWSONVAW4B4A7OWA",
+      "contractId": "CBJCBFUHXZ25S7CU4LYRMDLOHW7IA6XXLVAFKFY6XMGMFJTLP4Y5BRL5",
+      "parties": {
+        "payer": "GDLFK7XSWFV6LKEI3LORUKLC2K65PWBJ3JEK7HUT5VQZZJNOUCMSGCFS",
+        "alice": "GDZZYVHUJM3IGQKVHMOHVKA4GVE76KGSUVY2YRAX5QZH443BH7Z45HCB",
+        "bob": "GDPRDGASRNFWMAO4UIH5D6SLXKV3USPB65MGJCMBNU3HDM6IMWEW7HP4",
+        "carol": "GCWQAGPU2J7X463ECHT5IXSFXNXA3BHED3SB5YHKCQW5J775SUV4FZPB"
+      },
+      "setupTxs": [
+        "99f7045e1546aba7b45ff642dd48ad4e399943dd180523b36bfe68a4becb0895"
+      ],
+      "steps": [
+        {
+          "name": "distribute",
+          "ok": true,
+          "txHash": "ede5cce70a0c585887d7959c8aaaa24f8ded84573c35d19bcd951ccf79730644",
+          "flows": [
+            {
+              "from": "contract",
+              "to": "alice",
+              "amount": "50"
+            },
+            {
+              "from": "contract",
+              "to": "bob",
+              "amount": "30"
+            },
+            {
+              "from": "contract",
+              "to": "carol",
+              "amount": "20"
+            }
+          ]
+        }
+      ],
+      "balances": {
+        "payer": "0",
+        "alice": "50",
+        "bob": "30",
+        "carol": "20",
+        "contract": "0"
+      },
+      "verdict": "NOT_EXERCISED",
+      "harmed": [],
+      "stuck": "0",
+      "points": []
+    },
+    {
+      "target": "carol",
+      "control": "freeze",
+      "issuer": "GAZGOK6ABB4MHHPWKKQCJLVSDJEV3YJXWAL7HWKEQDPK5C4A6DIKO23R",
+      "assetContract": "CC2CEXBZVTFGCSO6PR2ZZQBBCLU663GMEVKQMOLCR5JAF6PTHQYS6GJP",
+      "contractId": "CATANMVFS6ADBPHTF4LDEATDWGD63RQTEUQYPN2K54O6AGR5JBYMQ3M6",
+      "parties": {
+        "payer": "GBO7JMYS7RNZBUG3HH7CFOL3KNVJC5OVXMCY2ISGAIMRBLAZRQY6QUMI",
+        "alice": "GDD35DTAPK2XIF6S7ESOPZDJIWJPSJCJBV6BMYA5M3O7HNNHUAJUR24W",
+        "bob": "GBIZHTW4QCOL3I2J7CAQWPTDJXZ5C7ZPXFMZMVQJLQAUFOBK4F7TADAS",
+        "carol": "GBWMGHWUJPH5XS5FGMM5HBQGAH3DOZY4EBXYBBUFISG7TG4KI7HACQBX"
+      },
+      "setupTxs": [
+        "bbd9bc124348bee9138ddf16ff489faab568768e3d0bc85e0dcf04aba14c627f"
+      ],
+      "controlTx": "0619c90ec7ab24c1922b5f23ba5cfe9ca7b21c40d214c2a8269a8f1184c98418",
+      "steps": [
+        {
+          "name": "distribute",
+          "ok": false,
+          "error": "asset contract BalanceDeauthorizedError (#11): balance is deauthorized",
+          "assetError": 11
+        }
+      ],
+      "balances": {
+        "payer": "0",
+        "alice": "0",
+        "bob": "0",
+        "carol": "0",
+        "contract": "100"
+      },
+      "verdict": "FUNDS_STUCK",
+      "harmed": [
+        "alice",
+        "bob"
+      ],
+      "stuck": "80",
+      "appliedBefore": "distribute",
+      "points": [
+        {
+          "verdict": "FUNDS_STUCK",
+          "harmed": [
+            "alice",
+            "bob"
+          ],
+          "stuck": "80",
+          "appliedBefore": "distribute"
+        }
+      ]
+    },
+    {
+      "target": "carol",
+      "control": "clawback",
+      "issuer": "GAZ7TWVRVF5NJRDRN2FNY33SNQ2I245PAD7BOO6S5S5CJOICFKUM4YJN",
+      "assetContract": "CDFABZJQHUC7AXO7U6TA3IKBPCSOZM54QWTUYJWEDOFZVPKFZAZQ3A7M",
+      "contractId": "CCOZPE4W4HL3WHOGE7KVBQ5QQD3Z46EEBUWLOPBP7GSURHAQ25RONAIY",
+      "parties": {
+        "payer": "GCR6LLLDRYCDR3WBFHBEUCXGZHSXQZ4P56AL5LVA32KLJKFKUUZKUEXE",
+        "alice": "GDWZKRWKEANWE6DOO5V7IBDJWW3THVHS3DEF4VIGJMTC2JCOL4LHZYDI",
+        "bob": "GAGJWRDRXKRYSH2FPB6ZJ5Y4MJ45LSRKAYEGJSNSSAR35MALV2MLMTD7",
+        "carol": "GBQ4SBFIJSCSXY3AHJGDRIRIXXDWMLT5FWH2GMR5QI2YVVARJXE7HV6M"
+      },
+      "setupTxs": [
+        "272f63064c17e72288023c96cadad87337a533604c7181f010a607ec6b4006fd"
+      ],
+      "steps": [
+        {
+          "name": "distribute",
+          "ok": true,
+          "txHash": "d58e62c491f1268f082399c47d039cda6c5e0b76aa0590be23062fdd82eab6ab",
+          "flows": [
+            {
+              "from": "contract",
+              "to": "alice",
+              "amount": "50"
+            },
+            {
+              "from": "contract",
+              "to": "bob",
+              "amount": "30"
+            },
+            {
+              "from": "contract",
+              "to": "carol",
+              "amount": "20"
+            }
+          ]
+        }
+      ],
+      "balances": {
+        "payer": "0",
+        "alice": "50",
+        "bob": "30",
+        "carol": "20",
+        "contract": "0"
+      },
+      "verdict": "NOT_EXERCISED",
+      "harmed": [],
+      "stuck": "0",
+      "points": []
+    }
+  ],
+  "exitCode": 1
+}
