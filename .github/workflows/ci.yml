@@ -1,0 +1,42 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.12.0
+          cache: npm
+      - run: npm ci
+      - run: npm test
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --manifest-path contracts/Cargo.toml --locked
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: docker run -d --name stellar -p 8000:8000 stellar/quickstart:latest --local --enable rpc,horizon
+      - name: Wait for RPC and friendbot
+        run: |
+          for i in $(seq 1 90); do
+            if curl -sf localhost:8000/rpc -H 'content-type: application/json' \
+                 -d '{"jsonrpc":"2.0","id":1,"method":"getHealth"}' | grep -q healthy \
+               && curl -sf "localhost:8000/friendbot?addr=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7" >/dev/null; then
+              exit 0
+            fi
+            sleep 4
+          done
+          docker logs stellar | tail -50
+          exit 1
+      - run: npm ci
+      - run: npm run test:integration
+      - run: npm run demo
