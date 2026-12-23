@@ -36,6 +36,8 @@ export interface Run {
   issuer: string;
   assetContract: string;
   contractId: string;
+  /** Party name to account address. */
+  parties: Record<string, string>;
   setupTxs: string[];
   /** Absent when there was no control, or nothing to claw back. */
   controlTx?: string;
@@ -200,6 +202,7 @@ export class World {
       issuer: this.issuer.publicKey(),
       assetContract: this.assetContract,
       contractId: this.contractId,
+      parties: Object.fromEntries([...this.parties].map(([name, key]) => [name, key.publicKey()])),
       setupTxs,
       ...applied,
       steps,

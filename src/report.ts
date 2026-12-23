@@ -98,6 +98,7 @@ function runSection(title: string, run: Run & { note?: string }): string {
     `- issuer: \`${run.issuer}\``,
     `- asset contract: \`${run.assetContract}\``,
     `- contract under test: \`${run.contractId}\``,
+    ...Object.entries(run.parties).map(([name, address]) => `- party ${name}: \`${address}\``),
     ...run.setupTxs.map((tx) => `- setup tx: \`${tx}\``),
     ...(run.controlTx ? [`- control tx: \`${run.controlTx}\``] : []),
     ...(run.note ? [`- ${run.note}`] : []),
