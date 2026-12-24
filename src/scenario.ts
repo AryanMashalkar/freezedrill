@@ -169,7 +169,11 @@ export function parseScenario(input: unknown): Scenario {
     } else if (type === "bool") bool(v, at);
     else if (type === "void") {
       if (v !== true) fail(at, 'write {"void": true}');
-    } else if (type === "symbol" || type === "string") text(v, at);
+    } else if (type === "symbol") text(v, at);
+    else if (type === "string") {
+      // Contracts do store empty strings, for a field nobody has filled in yet.
+      if (typeof v !== "string") fail(at, "must be a string");
+    }
     else if (type === "bytes") {
       if (!(typeof v === "string" && /^([0-9a-f]{2})*$/i.test(v))) fail(path, "bytes must be a hex string");
     } else if (type === "map") {

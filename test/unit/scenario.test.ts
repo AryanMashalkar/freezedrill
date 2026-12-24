@@ -68,3 +68,9 @@ test("a deployer must be a party and a literal address must be well formed", asy
   typo.contract.constructor[2] = { address: "CNOPE" };
   assert.throws(() => parseScenario(typo), /contract or account address/);
 });
+
+test("a string argument may be empty", async () => {
+  const scenario = JSON.parse(await readFile(new URL("../../../scenarios/blend-pool.json", import.meta.url), "utf8"));
+  scenario.contract.constructor[1] = { string: "" };
+  assert.doesNotThrow(() => parseScenario(scenario));
+});

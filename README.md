@@ -15,7 +15,13 @@ In detail: an issuer with `auth_revocable` can deauthorize any holder of its ass
 contract. With `auth_clawback_enabled` it can also remove tokens. A contract that pays several
 people in one transaction can then fail for everyone because one of them was targeted.
 
-## Run it
+## Who it is for
+
+Developers whose Soroban contract holds or moves a stablecoin or another issued asset for
+other people: escrow, payroll, payment splitting, lending and vaults. Run it before mainnet, or
+as a GitHub check on every change.
+
+## How to run
 
 Node 22.12 or newer. One command, on Stellar testnet, no Docker, no Rust, no keys:
 
@@ -26,7 +32,10 @@ npm ci && node dist/src/cli.js run scenarios/batch-payout.json --network testnet
 It takes about 2 minutes and exits with code 1: `batch-payout` is meant to fail. Exit code 2 means
 the tool or the public network failed and there is no verdict: run it again.
 `npm run demo -- --network testnet` runs three sample scenarios and took about 7 minutes here.
-Behind an HTTP proxy, set `NODE_USE_ENV_PROXY=1` (Node 22.21+).
+
+No environment variables or secrets are needed. Two are optional: `NODE_USE_ENV_PROXY=1`
+behind an HTTP proxy (Node 22.21+), and `FREEZEDRILL_CONCURRENCY` to lower how many testnet
+cells run at once (default 8) if the public endpoints refuse requests.
 
 On a local network the demo took under 2 minutes:
 
@@ -158,6 +167,8 @@ To use the command anywhere without cloning:
 
 ## Limits
 
+- The drilled asset is a test asset created by the tool, not real USDC. The Blend run uses
+  Blend's testnet mock oracle. The website replays recorded runs.
 - The test asset copies an issuer's flags. Nothing is said about the real issuer, or whether
   it would act. Mainnet transactions are refused.
 - Only what the scenario describes is tested. A passing drill is not an audit.
