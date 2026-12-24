@@ -165,7 +165,22 @@ function createWorld(canvas) {
   hero.add(heroRim);
   scene.add(hero);
 
-  const glass = new THREE.MeshPhysicalMaterial({ color: 0xc4e6ff, metalness: 0, roughness: 0.34, transmission: 0.95, thickness: 2.2, ior: 1.38, envMapIntensity: 0.3, attenuationColor: new THREE.Color(0x3f9fe0), attenuationDistance: 3.5, flatShading: true });
+  const glass = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: "varying vec3 local, eye; void main(){ local = position; vec4 m = modelViewMatrix*vec4(position,1.); eye = -m.xyz; gl_Position = projectionMatrix*m; }",
+    fragmentShader: `varying vec3 local, eye; ${NOISE}
+      void main(){
+        vec3 n = normalize(cross(dFdx(eye), dFdy(eye)));
+        float rim = pow(1. - abs(dot(n, normalize(eye))), 2.2);
+        vec2 p = vec2(local.x + local.z*.7, local.y);
+        float veins = pow(1. - abs(fbm(p*2.6)*2. - 1.), 12.);
+        float frost = smoothstep(.45, .85, fbm(p*1.3 + 7.)) * smoothstep(1.4, 0., local.y);
+        float glint = pow(max(0., dot(reflect(-normalize(eye), n), normalize(vec3(-.5,.7,.5)))), 24.);
+        vec3 col = mix(vec3(.04,.2,.42), vec3(.62,.86,1.), rim) + veins*vec3(.35,.6,.8) + frost*.35 + glint*.8;
+        gl_FragColor = vec4(col, clamp(.2 + rim*.6 + veins*.3 + frost*.35 + glint, 0., .94));
+      }`,
+  });
+  const edge = new THREE.LineBasicMaterial({ color: 0xcfefff, transparent: true, opacity: 0.55 });
   const stone = new THREE.MeshStandardMaterial({ color: 0x2b4a70, metalness: 0.8, roughness: 0.22 });
   const beamMaterial = (color) =>
     new THREE.ShaderMaterial({
@@ -183,7 +198,7 @@ function createWorld(canvas) {
 
   // The contract: a dais with a ring of light.
   const vault = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.7, 0.7, 6), stone);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.7, 0.7, 6), new THREE.MeshStandardMaterial({ color: 0x162a44, metalness: 0.35, roughness: 0.75 }));
   base.position.y = 0.35;
   const halo = new THREE.Mesh(new THREE.TorusGeometry(2.42, 0.045, 8, 6), new THREE.MeshBasicMaterial({ color: 0x7fd4ff }));
   halo.rotation.x = Math.PI / 2;
@@ -195,17 +210,21 @@ function createWorld(canvas) {
   const vaultBeam = beam(0x66ccff, 0.6, 2.2);
   scene.add(vault);
 
-  /** A rough boulder of ice. */
-  function chipped(radius, seed) {
-    const shape = new THREE.IcosahedronGeometry(radius, 2);
-    const points = shape.attributes.position;
-    for (let v = 0; v < points.count; v++) {
-      const x = points.getX(v), y = points.getY(v), z = points.getZ(v);
-      const k = 0.86 + rand(Math.round(x * 9) * 3.1 + Math.round(y * 9) * 5.7 + Math.round(z * 9) * 9.3 + seed) * 0.3;
-      points.setXYZ(v, x * k, y * k * 1.12, z * k);
+  /** Six-sided crystals crowding round a pillar. */
+  function crystals(seed) {
+    const cluster = new THREE.Group();
+    for (let i = 0; i < 11; i++) {
+      const k = seed * 31 + i;
+      const height = 1.5 + rand(k) * 1.6, radius = 0.34 + rand(k + 1) * 0.3;
+      const shape = new THREE.LatheGeometry([new THREE.Vector2(radius * 0.8, 0), new THREE.Vector2(radius, height * 0.72), new THREE.Vector2(0.001, height)], 6);
+      const crystal = new THREE.Mesh(shape, glass);
+      crystal.add(new THREE.LineSegments(new THREE.EdgesGeometry(shape, 12), edge));
+      const a = (i / 11) * Math.PI * 2 + rand(k + 2) * 0.4, d = 0.75 + rand(k + 3) * 0.55;
+      crystal.position.set(Math.sin(a) * d, -0.1, Math.cos(a) * d);
+      crystal.rotation.set(Math.cos(a) * 0.22, rand(k + 4) * 3, -Math.sin(a) * 0.22);
+      cluster.add(crystal);
     }
-    shape.computeVertexNormals();
-    return shape;
+    return cluster;
   }
 
   /** A person: a pillar, and the ice that can swallow it. */
@@ -226,8 +245,7 @@ function createWorld(canvas) {
       slit.rotation.set(-0.142, a, 0, "YXZ");
       group.add(slit);
     }
-    const block = new THREE.Mesh(chipped(1.75, index), glass);
-    block.position.y = 1.45;
+    const block = crystals(index);
     block.visible = false;
     group.add(block);
     const shards = [];
@@ -253,7 +271,7 @@ function createWorld(canvas) {
     glow.position.set(0, 2.4, 1.2);
     group.add(glow);
     scene.add(group);
-    return { group, shards, glow, ring, lamp, block, cold: beam(0xbfe9ff, 0.12, 1.5), warm: beam(0x7dffc0, 0.15, 0.9) };
+    return { group, shards, glow, ring, lamp, block, cold: beam(0xbfe9ff, 0.12, 1.5), warm: beam(0x7dffc0, 0.04, 0.5) };
   }
   const pillars = Array.from({ length: 5 }, (_, i) => makePillar(i));
 
@@ -436,7 +454,7 @@ function createWorld(canvas) {
     if (contractIce > 0) ice.uniforms.frostAt.value[5].set(vault.position.x, vault.position.z, contractIce);
 
     const hot = Math.max(s.alarm, s.taken.contract ?? 0);
-    halo.material.color.set(0x7fd4ff).lerp(new THREE.Color(0xff3b22), hot).multiplyScalar(1.6);
+    halo.material.color.set(0x7fd4ff).lerp(new THREE.Color(0xff3b22), hot).multiplyScalar(1.05);
     vaultLight.color.set(0xffa838).lerp(new THREE.Color(0xff2a10), hot);
     hoop.position.y = 1.9 + Math.sin(t * 0.8) * 0.15;
     hoop.rotation.set(Math.PI / 2 + Math.sin(t * 0.33) * 0.2, Math.cos(t * 0.27) * 0.18, t * 0.2);
@@ -444,7 +462,7 @@ function createWorld(canvas) {
     vault.visible = s.stage > 0.01;
     vault.scale.setScalar(Math.max(0.001, s.stage));
     pillars.forEach((p, i) => { p.group.visible = i < layout.names.length && s.stage > 0.05; });
-    vaultBeam.material.uniforms.strength.value = 0.22 * s.stage + contractIce * 0.6;
+    vaultBeam.material.uniforms.strength.value = (0.2 * s.stage + contractIce * 0.6) * clamp((Math.hypot(camera.position.x, camera.position.z - vault.position.z) - 9) / 6);
     vaultBeam.material.uniforms.color.value.set(0x66ccff).lerp(new THREE.Color(0xff3b22), hot);
     pillars.forEach((p, i) => { p.group.position.y = i < layout.names.length ? -3 * (1 - clamp(s.stage * 1.6 - i * 0.15)) : 0; });
 
