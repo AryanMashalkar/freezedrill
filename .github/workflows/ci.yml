@@ -11,6 +11,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: node scripts/web-data.mjs && git diff --exit-code web/data.js
   contracts:
     runs-on: ubuntu-latest
     steps:

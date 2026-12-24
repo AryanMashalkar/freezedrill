@@ -31,6 +31,10 @@ docker run -d --name stellar -p 8000:8000 stellar/quickstart@sha256:f71acf589722
 npm ci && npm run demo
 ```
 
+## Watch it in a browser
+
+Open `web/index.html`. No server or build is needed. It animates the recorded testnet runs in `docs/sample-reports/` and does not call the network. After changing a report, run `node scripts/web-data.mjs`.
+
 ## Results on testnet
 
 Full reports, with every transaction hash, are in [`docs/sample-reports/`](docs/sample-reports/).
