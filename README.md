@@ -110,6 +110,21 @@ tuple), or one typed value: `{"amount": "12.5"}` (i128 in token units), `{"i128"
 Put funding in `setup` unless a freeze before it is part of what you want to test. Mark
 alternative ways to get paid `"optional": true`: final balances then decide.
 
+## Check it on every change
+
+Add this to a GitHub workflow. The job fails when a freeze or clawback harms someone other
+than its target, and the report appears in the run summary.
+
+```yaml
+- uses: actions/checkout@v4
+- uses: AryanMashalkar/freezedrill@main
+  with:
+    scenario: drills/my-contract.json
+```
+
+To use the command anywhere without cloning:
+`npx github:AryanMashalkar/freezedrill --help`.
+
 ## Limits
 
 - The test asset copies an issuer's flags. Nothing is said about the real issuer, or whether

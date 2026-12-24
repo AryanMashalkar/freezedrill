@@ -1,0 +1,45 @@
+name: FreezeDrill
+description: Fail the build if an issuer freeze or clawback harms people other than its target
+inputs:
+  scenario:
+    description: Path to the scenario file in your repository
+    required: true
+  network:
+    description: "local (starts a Stellar node in the job) or testnet"
+    default: local
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - name: Build FreezeDrill
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npm ci
+    - name: Start a local Stellar node
+      if: inputs.network == 'local'
+      shell: bash
+      run: |
+        docker run -d --name freezedrill-stellar -p 8000:8000 stellar/quickstart@sha256:f71acf58972277966ca954ae24c8cec4c028b1dd7e0ee2d588d50e099e6ae14c --local --enable rpc,horizon
+        for i in $(seq 1 90); do
+          if curl -sf localhost:8000/rpc -H 'content-type: application/json' \
+               -d '{"jsonrpc":"2.0","id":1,"method":"getHealth"}' | grep -q healthy \
+             && curl -sf "localhost:8000/friendbot?addr=GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7" >/dev/null; then
+            exit 0
+          fi
+          sleep 4
+        done
+        docker logs freezedrill-stellar | tail -50
+        exit 1
+    - name: Drill
+      shell: bash
+      env:
+        SCENARIO: ${{ inputs.scenario }}
+        NETWORK: ${{ inputs.network }}
+      run: |
+        report="$RUNNER_TEMP/freezedrill.md"
+        code=0
+        node "$GITHUB_ACTION_PATH/dist/src/cli.js" run "$SCENARIO" --network "$NETWORK" --md "$report" || code=$?
+        if [ -f "$report" ]; then cat "$report" >> "$GITHUB_STEP_SUMMARY"; fi
+        exit $code
