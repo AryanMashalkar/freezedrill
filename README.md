@@ -33,7 +33,7 @@ npm ci && npm run demo
 
 ## Watch it in a browser
 
-Open `web/index.html`. No server or build is needed. A 31 second launch film plays first, then a drill you can drive yourself. Both animate the recorded testnet runs in `docs/sample-reports/` and does not call the network. After changing a report, run `node scripts/web-data.mjs`.
+Open `web/index.html`. No server or build is needed, but it loads three.js and fonts from a CDN, so you need to be online. A 31 second 3D launch film plays first, then a drill you can drive yourself in the same scene. Both animate the recorded testnet runs in `docs/sample-reports/` and does not call the network. After changing a report, run `node scripts/web-data.mjs`.
 
 ## Results on testnet
 
