@@ -187,8 +187,11 @@ function drillState(run, t, clock) {
     } else if (k < 1) {
       const progress = track(k, [[0, 0], [0.45, 1], [0.55, 1], [1, 0]]);
       for (const f of flows) {
-        held[f.from] -= Number(f.amount);
-        s.flights.push({ from: f.from, to: f.to, amount: Number(f.amount), progress, reach: 0.86 });
+        // After a clawback there is less to send than the call asks for, or nothing.
+        const amount = Math.min(Number(f.amount), Math.max(0, held[f.from]));
+        if (amount === 0) continue;
+        held[f.from] -= amount;
+        s.flights.push({ from: f.from, to: f.to, amount, progress, reach: 0.86 });
       }
       s.shock = Math.max(s.shock, pulse(k, 0.47, 0.3));
     }
