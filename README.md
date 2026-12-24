@@ -1,12 +1,19 @@
 # FreezeDrill
 
-**If the issuer of a Stellar asset freezes or claws back one party, what breaks in my Soroban
-contract, and who else gets stuck?**
+![A contract pays three people in one transaction. The issuer freezes one wallet, and the whole payment fails.](docs/clip.webp)
 
-An issuer with `auth_revocable` can deauthorize any holder of its asset, including a contract.
-With `auth_clawback_enabled` it can also remove tokens. A contract that pays several people in
-one transaction can then fail for everyone because one of them was targeted. FreezeDrill runs
-that scenario on a test network, against your compiled contract.
+**An issuer can freeze one wallet. Does your contract then lock up everyone else's money?**
+FreezeDrill runs your compiled Soroban contract on a test network, freezes or claws back each
+party before each step, and tells you who else gets hurt.
+
+- **Try it in the browser:** [live site](https://aryanmashalkar.github.io/freezedrill/)
+- **Proof on testnet:** [the freeze of Bob](https://stellar.expert/explorer/testnet/tx/8f80b0af515981de148557d614933d6e6f87194bd164a1bf455b8cb2a67686c6) that leaves 70 tokens of others' money stuck in [this contract](https://stellar.expert/explorer/testnet/contract/CAZ3T42SBZS47D4YBNOWIRDOZUR3MDELWRR2EQFKN2LFNXMCZWFAUJ4N)
+- **Full reports:** [docs/sample-reports](docs/sample-reports/), including a run against [Blend's lending pool code](docs/sample-reports/blend-pool.md)
+- **Why it matters:** [real assets on Stellar that can be frozen](docs/real-assets.md), USDC among them
+
+In detail: an issuer with `auth_revocable` can deauthorize any holder of its asset, including a
+contract. With `auth_clawback_enabled` it can also remove tokens. A contract that pays several
+people in one transaction can then fail for everyone because one of them was targeted.
 
 ## Run it
 
@@ -32,7 +39,7 @@ npm ci && npm run demo
 
 ## Watch it in a browser
 
-Open `web/index.html`. No server or build is needed, but it loads three.js and fonts from a CDN, so you need to be online. A 31 second 3D launch film plays first, then a drill you can drive yourself in the same scene. Both animate the recorded testnet runs in `docs/sample-reports/` and does not call the network. After changing a report, run `node scripts/web-data.mjs`.
+Open the [live site](https://aryanmashalkar.github.io/freezedrill/), or `web/index.html`. No server or build is needed, but it loads three.js and fonts from a CDN, so you need to be online. A 31 second 3D launch film plays first, then a drill you can drive yourself in the same scene. Both animate the recorded testnet runs in `docs/sample-reports/` and do not call the network. After changing a report, run `node scripts/web-data.mjs`.
 
 ## Results on testnet
 
