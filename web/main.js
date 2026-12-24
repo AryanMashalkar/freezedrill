@@ -278,7 +278,7 @@ function drawOverlay(s) {
   $("stuck").style.transform = `translateX(-50%) scale(${lerp(1.7, 1, stuck)})`;
   $("title").hidden = !film || s.time < 27.4;
   $("title").style.setProperty("--in", film ? out(span(s.time, 27.4, 29)) : 0);
-  $("title").style.setProperty("--sweep", span(s.time, 28, 30.2));
+  $("title").style.setProperty("--sweep", span(s.time, 28, 29.8));
   $("enter").hidden = !film || s.time < 29;
 }
 
