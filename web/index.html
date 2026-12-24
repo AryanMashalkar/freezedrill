@@ -4,19 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FreezeDrill</title>
-<meta name="claude:search" content="Animated replay of FreezeDrill results on Stellar testnet. Freeze or claw back a wallet or a contract and watch which payments still go through and which money gets stuck.">
+<meta name="claude:search" content="A short launch film and an animated replay of FreezeDrill results on Stellar testnet. Freeze or claw back a wallet or a contract and watch which payments still go through and which money gets stuck.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Figtree:wght@400;600&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
+<section id="hero" aria-label="FreezeDrill in thirty seconds">
+  <canvas id="film" aria-hidden="true"></canvas>
+  <p id="caption" class="sr" aria-live="polite"></p>
+  <div id="end" hidden>
+    <a class="cta" href="#drill">Try it yourself</a>
+  </div>
+  <div class="player">
+    <button id="play" type="button">Play</button>
+    <input id="scrub" type="range" min="0" step="0.01" value="0" aria-label="Position in the film">
+    <button id="sound" type="button">Sound on</button>
+    <a href="#drill">Skip to the drill</a>
+  </div>
+</section>
+
+<main id="drill">
   <header>
     <strong class="brand">FreezeDrill</strong>
     <nav id="contracts" aria-label="Contract under test"></nav>
   </header>
 
-  <h1>Freeze one wallet.<br>See who else gets stuck.</h1>
+  <h1>Now you freeze one.</h1>
   <p class="lead" id="lead"></p>
 
   <div class="controls">
@@ -43,5 +57,7 @@
 </main>
 <script src="data.js"></script>
 <script src="app.js"></script>
+<script src="film.js"></script>
+<script src="player.js"></script>
 </body>
 </html>
