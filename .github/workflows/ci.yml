@@ -12,6 +12,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: node scripts/web-data.mjs && git diff --exit-code web/data.js
+      - run: npm run build:web && git diff --exit-code web/live.js
   contracts:
     runs-on: ubuntu-latest
     steps:

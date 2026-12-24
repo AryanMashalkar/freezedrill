@@ -15,6 +15,39 @@
 <div id="tags" aria-hidden="true"></div>
 <p id="loading">Loading…</p>
 
+<div class="actions">
+  <button type="button" data-open="video">Demo video</button>
+  <button type="button" data-open="live" class="primary">Run it live on testnet</button>
+</div>
+
+<dialog id="video" aria-labelledby="video-title">
+  <form method="dialog"><h2 id="video-title">Demo video</h2><button>Close</button></form>
+  <video src="demo.mp4" poster="poster.jpg" controls playsinline preload="none"></video>
+</dialog>
+
+<dialog id="live" aria-labelledby="live-title">
+  <form method="dialog"><h2 id="live-title">Run it live on testnet</h2><button>Close</button></form>
+  <p>Your browser creates new test accounts, deploys the contract to Stellar testnet and has the issuer freeze and claw back real test coins. No wallet, nothing to install. It takes about 2 minutes, longer for claim payout.</p>
+  <div class="choices">
+    <button type="button" data-run="batch-payout">Run batch payout<small>has the bug</small></button>
+    <button type="button" data-run="claim-payout">Run claim payout<small>the fix</small></button>
+  </div>
+  <div id="progress" hidden>
+    <p id="status" role="status"></p>
+    <progress></progress>
+    <ol id="log"></ol>
+  </div>
+  <div id="outcome" hidden>
+    <h3 id="summary"></h3>
+    <ul id="advice"></ul>
+    <div class="scroll"><table>
+      <thead><tr><th>Who</th><th>Issuer</th><th>Result</th><th>Stuck</th><th>Proof</th></tr></thead>
+      <tbody id="cells"></tbody>
+    </table></div>
+    <button type="button" id="watch" class="primary">Watch your run in 3D</button>
+  </div>
+</dialog>
+
 <div class="film-only">
   <div id="captions" aria-live="polite"></div>
   <p id="stuck">70 stuck</p>
@@ -47,7 +80,7 @@
       <button id="clean" type="button">Clean run</button>
     </div>
     <div id="targets" role="group" aria-label="Who the issuer hits"></div>
-    <p>Replay of recorded runs on Stellar testnet with a test asset.</p>
+    <p id="source">Replay of recorded runs on Stellar testnet with a test asset.</p>
   </footer>
 </div>
 
@@ -55,5 +88,6 @@
 <script src="sound.js"></script>
 <script src="scene.js"></script>
 <script src="main.js"></script>
+<script src="live-ui.js"></script>
 </body>
 </html>

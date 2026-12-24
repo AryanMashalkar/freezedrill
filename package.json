@@ -10,17 +10,29 @@
     "test": "tsc && node --test dist/test/unit/*.test.js",
     "test:integration": "tsc && node --test dist/test/integration.test.js",
     "build:contracts": "cd contracts && stellar contract build && cp target/wasm32v1-none/release/batch_payout.wasm target/wasm32v1-none/release/claim_payout.wasm wasm/ && cd third-party/timelock && stellar contract build && cp target/wasm32v1-none/release/soroban_timelock_contract.wasm ../../wasm/timelock.wasm",
-    "build:fixtures": "cd contracts && stellar contract build --package drill-fixtures && cp target/wasm32v1-none/release/drill_fixtures.wasm ../test/fixtures/"
+    "build:fixtures": "cd contracts && stellar contract build --package drill-fixtures && cp target/wasm32v1-none/release/drill_fixtures.wasm ../test/fixtures/",
+    "build:web": "tsc && node scripts/build-live.mjs"
   },
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/AryanMashalkar/freezedrill.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AryanMashalkar/freezedrill.git"
+  },
   "homepage": "https://aryanmashalkar.github.io/freezedrill/",
-  "keywords": ["stellar", "soroban", "freeze", "clawback", "stablecoin", "testing"],
+  "keywords": [
+    "stellar",
+    "soroban",
+    "freeze",
+    "clawback",
+    "stablecoin",
+    "testing"
+  ],
   "dependencies": {
     "@stellar/stellar-sdk": "^17.5.0"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
     "typescript": "^5.9.3"
   },
   "type": "module",

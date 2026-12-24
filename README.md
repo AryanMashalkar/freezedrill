@@ -6,7 +6,7 @@
 FreezeDrill runs your compiled Soroban contract on a test network, freezes or claws back each
 party before each step, and tells you who else gets hurt.
 
-- **Try it in the browser:** [live site](https://aryanmashalkar.github.io/freezedrill/)
+- **Run it in your browser, on testnet:** [live site](https://aryanmashalkar.github.io/freezedrill/), then "Run it live on testnet" (no wallet, about 2 minutes)
 - **Proof on testnet:** [the freeze of Bob](https://stellar.expert/explorer/testnet/tx/8f80b0af515981de148557d614933d6e6f87194bd164a1bf455b8cb2a67686c6) that leaves 70 tokens of others' money stuck in [this contract](https://stellar.expert/explorer/testnet/contract/CAZ3T42SBZS47D4YBNOWIRDOZUR3MDELWRR2EQFKN2LFNXMCZWFAUJ4N)
 - **Full reports:** [docs/sample-reports](docs/sample-reports/), including a run against [Blend's lending pool code](docs/sample-reports/blend-pool.md)
 - **Why it matters:** [real assets on Stellar that can be frozen](docs/real-assets.md), USDC among them
@@ -46,9 +46,20 @@ docker run -d --name stellar -p 8000:8000 stellar/quickstart@sha256:f71acf589722
 npm ci && npm run demo
 ```
 
-## Watch it in a browser
+## Watch and run it in a browser
 
-Open the [live site](https://aryanmashalkar.github.io/freezedrill/), or `web/index.html`. No server or build is needed, but it loads three.js and fonts from a CDN, so you need to be online. A 31 second 3D launch film plays first, then a drill you can drive yourself in the same scene. Both animate the recorded testnet runs in `docs/sample-reports/` and do not call the network. After changing a report, run `node scripts/web-data.mjs`.
+The [live site](https://aryanmashalkar.github.io/freezedrill/) has three things:
+
+- **Run it live on testnet:** the same engine as the command line, bundled into `web/live.js`, drills
+  batch payout or claim payout from your browser. It creates new test accounts, deploys the contract
+  and shows each verdict with links to your own transactions. Batch payout took 95 seconds here and
+  claim payout 168. Rebuild the bundle with `npm run build:web`.
+- **A 3D film and drill:** these animate the recorded testnet runs in `docs/sample-reports/` without
+  calling the network. After changing a report, run `node scripts/web-data.mjs`.
+- **The demo video.**
+
+The page loads three.js and fonts from a CDN. The live run needs the page served over http(s), for
+example `npx http-server web`; opening `web/index.html` directly is enough for the rest.
 
 ## Results on testnet
 
@@ -168,7 +179,7 @@ To use the command anywhere without cloning:
 ## Limits
 
 - The drilled asset is a test asset created by the tool, not real USDC. The Blend run uses
-  Blend's testnet mock oracle. The website replays recorded runs.
+  Blend's testnet mock oracle. The website's film and 3D drill replay recorded runs; only "Run it live" calls testnet.
 - The test asset copies an issuer's flags. Nothing is said about the real issuer, or whether
   it would act. Mainnet transactions are refused.
 - Only what the scenario describes is tested. A passing drill is not an audit.
