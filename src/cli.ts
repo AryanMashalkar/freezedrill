@@ -3,6 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { drill } from "./engine.js";
+import { init } from "./init.js";
 import { inspect } from "./inspect.js";
 import { toJson, toMarkdown, toTable } from "./report.js";
 import { loadScenario } from "./scenario.js";
@@ -10,6 +11,7 @@ import { loadScenario } from "./scenario.js";
 const USAGE = `usage:
   freezedrill run <scenario.json> [--network local|testnet] [--at <step>] [--json <file>] [--md <file>]
   freezedrill inspect <CODE:ISSUER> [--network mainnet|testnet|local]
+  freezedrill init <contract ID | file.wasm> [--network testnet|local] [--out <dir>]
 
 each control is tried before every step; --at narrows that to one step
 exit codes: 0 no avoidable harm beyond the target in the cells exercised, 1 bystanders blocked or funds
@@ -32,6 +34,7 @@ async function main(): Promise<number> {
     options: {
       network: { type: "string" },
       at: { type: "string" },
+      out: { type: "string" },
       json: { type: "string" },
       md: { type: "string" },
       help: { type: "boolean", short: "h" },
@@ -46,6 +49,11 @@ async function main(): Promise<number> {
 
   if (command === "inspect") {
     console.log(await inspect(subject, choose(values.network ?? "mainnet", ["mainnet", "testnet", "local"])));
+    return 0;
+  }
+  if (command === "init") {
+    const network = choose(values.network ?? "testnet", ["testnet", "local"]);
+    console.log(await init(subject, network, values.out ?? "drill"));
     return 0;
   }
   if (command !== "run") throw new Error(USAGE);

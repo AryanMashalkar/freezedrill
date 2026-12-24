@@ -82,7 +82,15 @@ node dist/src/cli.js run my-scenario.json [--network testnet] [--at <step>] [--m
 node dist/src/cli.js inspect CODE:ISSUER --network testnet   # read the issuer's flags
 ```
 
-Start from a file in [`scenarios/`](scenarios/). Fields:
+Have a deployed contract or a wasm file? Get a first draft from its published interface:
+
+```sh
+node dist/src/cli.js init CONTRACT_ID_OR_WASM --network testnet --out drill
+```
+
+It fills in one step per function. The interface does not say what a contract is for, so put
+the steps in their real order and check the values before you run it. You can also start from
+a file in [`scenarios/`](scenarios/). Fields:
 
 | Field | Meaning |
 | --- | --- |
@@ -91,6 +99,7 @@ Start from a file in [`scenarios/`](scenarios/). Fields:
 | `contract` | `wasm` (relative to the file) and `constructor` arguments |
 | `setup` | calls made before any control; `"as": "id"` saves what one returns |
 | `steps` | `name`, `call`, `signer`, `args`, `benefits` (who loses if it fails), `optional` |
+| `cosigners` | on a setup call or step: other parties whose authorization it needs |
 
 Arguments: `"@party"`, `"@asset"`, `"@contract"`, `"$id"` (a saved result), arrays (Vec or
 tuple), or one typed value: `{"amount": "12.5"}` (i128 in token units), `{"i128": "1"}`,
@@ -106,8 +115,8 @@ alternative ways to get paid `"optional": true`: final balances then decide.
 - The test asset copies an issuer's flags. Nothing is said about the real issuer, or whether
   it would act. Mainnet transactions are refused.
 - Only what the scenario describes is tested. A passing drill is not an audit.
-- One signer per call, who is also the transaction source; contracts needing two signatures in
-  one call (an atomic swap, say) cannot be drilled.
+- Signatures come from the scenario's own parties (`signer` and `cosigners`); custom account
+  contracts cannot sign.
 - One control on one target per run; no combinations, no later unfreeze.
 - `auth_required` is not simulated. At most 19 parties.
 - Only the drilled asset's balances are compared.

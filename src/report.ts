@@ -1,3 +1,4 @@
+import { advise } from "./advice.js";
 import type { Cell, Report } from "./engine.js";
 import { fromStroops } from "./scenario.js";
 import { isHarm } from "./verdict.js";
@@ -64,6 +65,7 @@ export function toTable(report: Report): string {
     table(rows),
     "",
     summary(report),
+    ...advise(report).flatMap((a, i) => [...(i ? [] : ["", "Where to look (suggestions, not proven fixes):"]), `- ${a.cells.join(", ")}: ${a.text}`]),
   ].join("\n");
 }
 
@@ -136,6 +138,11 @@ export function toMarkdown(report: Report): string {
     ...report.cells.map((c) =>
       `| ${[c.target, c.control, c.verdict, escape(c.appliedBefore ?? "-"), c.harmed.join(", ") || "-", fromStroops(c.stuck), escape(failures(c))].join(" | ")} |`,
     ),
+    "",
+    ...advise(report).flatMap((a, i) => [
+      ...(i ? [] : ["## Where to look", "", "Suggestions drawn from what failed, not proven fixes.", ""]),
+      `- **${a.cells.join(", ")}**: ${a.text}`,
+    ]),
     "",
     "## Runs",
     "",
