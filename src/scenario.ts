@@ -27,6 +27,8 @@ export type Arg =
 export interface Call {
   call: string;
   signer: string;
+  /** Other parties whose authorization the call needs, besides the signer. */
+  cosigners?: string[];
   args: Arg[];
   /** Setup only: name under which later calls can pass what this one returned. */
   as?: string;
@@ -196,14 +198,22 @@ export function parseScenario(input: unknown): Scenario {
     if (toStroops(mint[name]) === 0n) fail(`mint.${name}`, "must be greater than zero");
   }
 
-  const call = (value: Record<string, unknown>, path: string): Call => ({
-    call: text(value.call, `${path}.call`),
-    signer: party(value.signer, `${path}.signer`),
-    args: args(value.args, `${path}.args`),
-  });
+  const call = (value: Record<string, unknown>, path: string): Call => {
+    const signer = party(value.signer, `${path}.signer`);
+    const cosigners = array(value.cosigners ?? [], `${path}.cosigners`).map((c, i) => party(c, `${path}.cosigners[${i}]`));
+    cosigners.forEach((c, i) => {
+      if (c === signer || cosigners.indexOf(c) !== i) fail(`${path}.cosigners[${i}]`, `"${c}" already signs this call`);
+    });
+    return {
+      call: text(value.call, `${path}.call`),
+      signer,
+      ...(cosigners.length > 0 && { cosigners }),
+      args: args(value.args, `${path}.args`),
+    };
+  };
   const setup = array(root.setup ?? [], "setup").map((v, i): Call => {
     const path = `setup[${i}]`;
-    const entry = object(v, path, ["call", "signer", "args", "as"]);
+    const entry = object(v, path, ["call", "signer", "cosigners", "args", "as"]);
     const parsed = call(entry, path);
     if (entry.as === undefined) return parsed;
     const name = text(entry.as, `${path}.as`);
@@ -214,7 +224,7 @@ export function parseScenario(input: unknown): Scenario {
   });
   const steps = array(root.steps, "steps").map((v, i): Step => {
     const path = `steps[${i}]`;
-    const entry = object(v, path, ["name", "call", "signer", "args", "benefits", "optional"]);
+    const entry = object(v, path, ["name", "call", "signer", "cosigners", "args", "benefits", "optional"]);
     const benefits = array(entry.benefits, `${path}.benefits`).map((b, j) => party(b, `${path}.benefits[${j}]`));
     if (benefits.length === 0) fail(`${path}.benefits`, "name at least one party that this step serves");
     const optional = bool(entry.optional ?? false, `${path}.optional`);

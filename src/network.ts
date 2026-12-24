@@ -1,6 +1,6 @@
 import {
-  Account, BASE_FEE, Keypair, Networks, TransactionBuilder, rpc, scValToNative,
-  type Operation, type Transaction, type xdr,
+  Account, Address, BASE_FEE, Keypair, Networks, Operation, TransactionBuilder, authorizeEntry, rpc, scValToNative,
+  type Transaction, type xdr,
 } from "@stellar/stellar-sdk";
 import { raisedErrors, type RaisedError } from "./errors.js";
 
@@ -47,6 +47,25 @@ export class InvocationError extends Error {
   ) {
     super(message);
   }
+}
+
+/** A call needs the authorization of an address that nobody was told to sign for. */
+export class MissingSignature extends ToolError {
+  constructor(readonly address: string) {
+    super(`this call needs authorization from ${address}, which is neither its signer nor a cosigner`);
+  }
+}
+
+/** The address an authorization entry is for; undefined when it is the transaction source's. */
+function authAddress(entry: xdr.SorobanAuthorizationEntry): string | undefined {
+  const { credentials } = entry;
+  if (credentials.type === "sorobanCredentialsSourceAccount") return undefined;
+  const address =
+    credentials.type === "sorobanCredentialsAddress" ? credentials.address
+    : credentials.type === "sorobanCredentialsAddressV2" ? credentials.addressV2
+    : undefined;
+  if (!address) throw new ToolError(`unsupported authorization type ${credentials.type}`);
+  return Address.fromScAddress(address.address).toString();
 }
 
 export interface Submitted {
@@ -196,17 +215,38 @@ export class Chain {
     return this.send(tx);
   }
 
-  /** One Soroban operation: simulate, then sign with the source and submit. */
-  async soroban(source: Keypair, operation: xdr.Operation): Promise<Submitted> {
-    const tx = await this.build(source.publicKey(), [operation]);
+  private async simulated(tx: Transaction) {
     const simulation = await this.simulate(tx);
     if (rpc.Api.isSimulationError(simulation)) {
       throw new InvocationError(simulation.error, raisedErrors(simulation.events));
     }
     if (rpc.Api.isSimulationRestore(simulation)) throw new ToolError("ledger entries are archived");
-    const foreign = simulation.result?.auth.some((a) => a.credentials.type !== "sorobanCredentialsSourceAccount");
-    if (foreign) {
-      throw new ToolError("this call needs authorization from an address other than its signer, which is not supported");
+    return simulation;
+  }
+
+  /**
+   * One Soroban operation: simulate, then sign with the source and submit.
+   * `cosigners` sign the authorization entries of their own addresses.
+   */
+  async soroban(source: Keypair, operation: xdr.Operation, cosigners: Keypair[] = []): Promise<Submitted> {
+    let tx = await this.build(source.publicKey(), [operation]);
+    let simulation = await this.simulated(tx);
+    const entries = simulation.result?.auth ?? [];
+    if (entries.some((entry) => authAddress(entry) !== undefined)) {
+      const until = simulation.latestLedger + 100;
+      const auth = await Promise.all(
+        entries.map((entry) => {
+          const address = authAddress(entry);
+          if (address === undefined) return entry;
+          const key = cosigners.find((k) => k.publicKey() === address);
+          if (!key) throw new MissingSignature(address);
+          return authorizeEntry(entry, key, until, this.config.passphrase);
+        }),
+      );
+      // Simulated again with the signatures, so the resources cover checking them.
+      const { func } = tx.operations[0] as Operation.InvokeHostFunction;
+      tx = await this.build(source.publicKey(), [Operation.invokeHostFunction({ func, auth })]);
+      simulation = await this.simulated(tx);
     }
     const prepared = rpc.assembleTransaction(tx, simulation).build();
     prepared.sign(source);

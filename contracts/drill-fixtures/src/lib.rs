@@ -167,6 +167,13 @@ impl Fixtures {
         token_client(&env).transfer(&env.current_contract_address(), &receipt.owner, &SHARE);
     }
 
+    /// Needs two signatures: the payer's and the recipient's.
+    pub fn joint(env: Env, payer: Address, to: Address) {
+        payer.require_auth();
+        to.require_auth();
+        token_client(&env).transfer(&env.current_contract_address(), &to, &SHARE);
+    }
+
     /// Catches the asset contract's refusal, then fails with its own error #11.
     pub fn settle(env: Env, to: Address) -> Result<(), Error> {
         to.require_auth();

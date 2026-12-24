@@ -6,7 +6,7 @@ import {
 import { toScVal } from "./args.js";
 import { assetRefusal, decodeError } from "./errors.js";
 import { assetFlows, type Flow } from "./flows.js";
-import { Chain, InvocationError, ToolError } from "./network.js";
+import { Chain, InvocationError, MissingSignature, ToolError } from "./network.js";
 import { CONTRACT, fromStroops, type Arg, type Call, type Control, type Scenario } from "./scenario.js";
 import type { Balances } from "./verdict.js";
 
@@ -146,10 +146,18 @@ export class World {
       args: call.args.map((a) => this.toScVal(a)),
     });
     try {
-      const { hash: txHash, events, returnValue } = await this.chain.soroban(this.parties.get(call.signer)!, operation);
+      const { hash: txHash, events, returnValue } = await this.chain.soroban(
+        this.parties.get(call.signer)!,
+        operation,
+        (call.cosigners ?? []).map((name) => this.parties.get(name)!),
+      );
       const flows = assetFlows(events, this.assetContract, (address) => this.nameOf(address));
       return { txHash, flows, returned: returnValue! };
     } catch (error) {
+      if (error instanceof MissingSignature) {
+        const name = this.nameOf(error.address);
+        throw new ToolError(`call "${call.call}" also needs "${name}" to sign: add "cosigners": ["${name}"] to it`);
+      }
       if (!(error instanceof InvocationError)) throw error;
       const decoded = decodeError(error.message, error.errors, {
         assetContract: this.assetContract,

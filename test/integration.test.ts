@@ -189,6 +189,17 @@ test("stranded money is not hidden by what the baseline leaves in the contract",
   assert.equal(exitCodeFor(report.cells), 1);
 });
 
+test("a call that needs two signatures runs when the second is named", async () => {
+  const joint = fixture(["fund"], [{ name: "joint", call: "joint" }]);
+  joint.steps[0]!.args = ["@payer", "@alice"];
+  joint.steps[0]!.benefits = ["alice"];
+  await assert.rejects(drill(joint, { network: "local" }), /also needs "alice" to sign: add "cosigners"/);
+  joint.steps[0]!.cosigners = ["alice"];
+  const report = await drill(joint, { network: "local" });
+  assert.equal(report.baseline.balances.alice, toStroops("10"));
+  assert.equal(report.cells.find((c) => c.target === "alice" && c.control === "freeze")!.verdict, "CONTAINED");
+});
+
 test("--at narrows to one point", async () => {
   const report = await drill(await scenario("claim-payout"), { network: "local", at: "carol claims" });
   assert.deepEqual(report.testedPoints, ["carol claims"]);
