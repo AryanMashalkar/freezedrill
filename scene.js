@@ -116,32 +116,72 @@ function createWorld(canvas) {
   skin.position.y = 0.012;
   scene.add(skin);
 
-  // Distant ice range.
-  const rock = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05, flatShading: true });
-  for (let i = 0; i < 46; i++) {
-    const a = -2.4 + (i / 45) * 4.8 + rand(i) * 0.1;
-    const h = 3 + rand(i + 5) ** 2 * 12;
-    const shape = new THREE.ConeGeometry(3 + rand(i + 9) * 5, h, 9, 6);
-    const points = shape.attributes.position;
-    for (let v = 0; v < points.count; v++) {
-      // Vertices that share a place get the same nudge, so the faces stay joined.
-      const x = points.getX(v), y = points.getY(v), z = points.getZ(v);
-      const key = Math.round(x * 7) * 3.1 + Math.round(y * 7) * 5.7 + Math.round(z * 7) * 9.3 + i;
-      if (y < h / 2 - 0.01) points.setXYZ(v, x * (0.7 + rand(key) * 0.7), y + (rand(key + 1) - 0.5) * h * 0.14, z * (0.7 + rand(key + 2) * 0.7));
+  // Distant ice ranges: two arcs of ridged noise, the farther one taller and hazier.
+  const noise2 = (x, y) => {
+    const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j;
+    const at = (a, b) => rand(a * 57.31 + b * 113.97);
+    const su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+    return (at(i, j) * (1 - su) + at(i + 1, j) * su) * (1 - sv) + (at(i, j + 1) * (1 - su) + at(i + 1, j + 1) * su) * sv;
+  };
+  const ridged = (x, y) => {
+    let sum = 0, amp = 0.55, weight = 1, scale = 1;
+    for (let o = 0; o < 5; o++) {
+      let n = 1 - Math.abs(noise2(x * scale, y * scale) * 2 - 1);
+      n *= n * weight;
+      weight = clamp(n * 1.8);
+      sum += n * amp;
+      amp *= 0.5;
+      scale *= 2.1;
     }
+    return sum;
+  };
+  const range = (inner, outer, height, seed, haze) => {
+    const around = 360, across = 40;
+    const points = [], index = [];
+    for (let j = 0; j <= across; j++) {
+      const v = j / across, d = inner + (outer - inner) * v;
+      for (let i = 0; i <= around; i++) {
+        const a = -2.6 + (i / around) * 5.2;
+        const x = Math.sin(a) * d, z = -Math.cos(a) * d;
+        const massif = 0.35 + 0.65 * noise2(a * 3.1 + seed, seed * 0.7);
+        const h = Math.pow(Math.sin(Math.PI * v), 0.9) * Math.pow(ridged(x * 0.085 + seed, z * 0.085), 1.35) * massif * height;
+        points.push(x, h - 0.15, z);
+      }
+    }
+    for (let j = 0; j < across; j++) {
+      for (let i = 0; i < around; i++) {
+        const p = j * (around + 1) + i, q = p + around + 1;
+        index.push(p, p + 1, q, p + 1, q + 1, q);
+      }
+    }
+    const shape = new THREE.BufferGeometry();
+    shape.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+    shape.setIndex(index);
     shape.computeVertexNormals();
-    const tone = new Float32Array(points.count * 3), shade = new THREE.Color();
-    for (let v = 0; v < points.count; v++) {
-      const snowline = clamp((points.getY(v) / h + 0.5 - 0.42 + (rand(v + i) - 0.5) * 0.3) * 3.5);
-      shade.set(0x0b1f3a).lerp(new THREE.Color(0x8fc0e8), snowline).toArray(tone, v * 3);
-    }
-    shape.setAttribute("color", new THREE.BufferAttribute(tone, 3));
-    const peak = new THREE.Mesh(shape, rock);
-    const d = 52 + rand(i + 2) * 16;
-    peak.position.set(Math.sin(a) * d, h / 2 - 0.4, -Math.cos(a) * d);
-    peak.rotation.y = rand(i + 3) * 3;
-    scene.add(peak);
-  }
+    scene.add(new THREE.Mesh(shape, new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      uniforms: { peak: { value: height }, haze: { value: haze } },
+      vertexShader: `varying vec3 w; varying vec3 n;
+        void main(){ w = (modelMatrix * vec4(position, 1.)).xyz; n = normal; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
+      fragmentShader: `uniform float peak, haze; varying vec3 w; varying vec3 n; ${NOISE}
+        void main(){
+          vec3 up = normalize(n); if (up.y < 0.) up = -up;
+          float grain = fbm(w.xz * .9 + w.y * .7);
+          float high = w.y / peak + (grain - .5) * .55;
+          float snow = smoothstep(.16, .42, high) * smoothstep(.45, .8, up.y + (fbm(w.xz * 2.3) - .5) * .5);
+          float moon = max(dot(up, normalize(vec3(-.75, .5, .35))), 0.);
+          vec3 rock = vec3(.006,.016,.034) + vec3(.02,.05,.09) * moon;
+          vec3 white = vec3(.045,.11,.2) + vec3(.42,.6,.78) * moon * moon;
+          vec3 col = mix(rock, white, snow);
+          col += vec3(.0,.09,.08) * max(up.x, 0.) * (.4 + snow);
+          vec3 air = vec3(.008,.03,.058);
+          col = mix(col, air, clamp(haze + (1. - smoothstep(0., peak * .45, w.y)) * .55, 0., 1.));
+          gl_FragColor = vec4(col, 1.);
+        }`,
+    })));
+  };
+  range(46, 68, 13, 3.7, 0.08);
+  range(70, 104, 27, 11.2, 0.42);
 
   const key = new THREE.DirectionalLight(0xffe2b8, 1.6);
   key.position.set(6, 9, 8);
@@ -382,7 +422,9 @@ function createWorld(canvas) {
 
     const [cx, cy, cz, lx, ly, lz, fov] = s.camera;
     // Narrow screens step back so the whole cast stays in frame.
-    const back = Math.max(1, Math.min(2.6, 1.55 / aspect));
+    const back = Math.max(1, Math.min(3.3, 1.55 / aspect));
+    // A narrow screen stands farther back, so it needs thinner air to see as much.
+    scene.fog.density = 0.021 / Math.sqrt(back);
     const shake = s.shock * s.shock * 0.22;
     camera.position.set(lx + (cx - lx) * back, ly + (cy - ly) * back, lz + (cz - lz) * back);
     camera.position.x += Math.sin(t * 83) * shake + Math.sin(t * 0.7) * 0.05;
