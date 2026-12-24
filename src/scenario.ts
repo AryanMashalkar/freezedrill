@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
+import { StrKey } from "@stellar/stellar-sdk";
 
 export type Control = "freeze" | "clawback";
 /** Name of the matrix target that stands for the contract's own token balance. */
@@ -9,6 +10,7 @@ const MAX_PARTIES = 19;
 
 export type Arg =
   | string // "@party", "@asset", "@contract", or "$name" of an earlier setup result
+  | { address: string } // an existing account or contract on the network
   | { amount: string } // token units, sent as i128 stroops
   | { i128: string }
   | { i64: string }
@@ -51,7 +53,7 @@ export interface Scenario {
   parties: string[];
   /** Token units minted to each party before setup. */
   mint: Record<string, string>;
-  contract: { wasm: string; constructor: Arg[] };
+  contract: { wasm: string; constructor: Arg[]; /** Party that deploys; the issuer otherwise. */ deployer?: string };
   setup: Call[];
   steps: Step[];
 }
@@ -133,7 +135,7 @@ export function parseScenario(input: unknown): Scenario {
   /** Names setup calls have saved results under, so far. */
   const saved: string[] = [];
   const INTEGERS = { i128: [-(2n ** 127n), 2n ** 127n], i64: [-(2n ** 63n), 2n ** 63n], u64: [0n, 2n ** 64n] } as const;
-  const TYPES = ["amount", "i128", "i64", "u64", "u32", "bool", "void", "symbol", "string", "bytes", "map", "struct", "enum"];
+  const TYPES = ["address", "amount", "i128", "i64", "u64", "u32", "bool", "void", "symbol", "string", "bytes", "map", "struct", "enum"];
 
   const checkArg = (value: unknown, path: string, inConstructor: boolean): Arg => {
     const inner = (v: unknown, at: string) => checkArg(v, at, inConstructor);
@@ -153,7 +155,11 @@ export function parseScenario(input: unknown): Scenario {
     if (Object.keys(entry).length !== 1) fail(path, "a typed value needs exactly one key");
     const [type, v] = Object.entries(entry)[0]!;
     const at = `${path}.${type}`;
-    if (type === "amount") toStroops(text(v, at));
+    if (type === "address") {
+      if (!(typeof v === "string" && (StrKey.isValidContract(v) || StrKey.isValidEd25519PublicKey(v)))) {
+        fail(at, "must be a contract or account address");
+      }
+    } else if (type === "amount") toStroops(text(v, at));
     else if (type === "i128" || type === "i64" || type === "u64") {
       const [min, end] = INTEGERS[type];
       if (!(typeof v === "string" && /^-?\d+$/.test(v))) fail(path, `${type} must be an integer string`);
@@ -183,7 +189,7 @@ export function parseScenario(input: unknown): Scenario {
   const args = (value: unknown, path: string, inConstructor = false): Arg[] =>
     array(value ?? [], path).map((v, i) => checkArg(v, `${path}[${i}]`, inConstructor));
   // Parsed first: the constructor runs before any setup result exists.
-  const contract = object(root.contract, "contract", ["wasm", "constructor"]);
+  const contract = object(root.contract, "contract", ["wasm", "constructor", "deployer"]);
   // hasOwn: every object inherits a `constructor`.
   const constructorArgs = args(
     Object.hasOwn(contract, "constructor") ? contract.constructor : [],
@@ -243,6 +249,7 @@ export function parseScenario(input: unknown): Scenario {
     contract: {
       wasm: text(contract.wasm, "contract.wasm"),
       constructor: constructorArgs,
+      ...(contract.deployer !== undefined && { deployer: party(contract.deployer, "contract.deployer") }),
     },
     setup,
     steps,

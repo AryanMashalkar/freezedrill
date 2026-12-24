@@ -88,6 +88,24 @@ export function friendbotDelay(attempt: number, status?: number, retryAfter?: st
 }
 
 /**
+ * A public endpoint now and then drops a request. Asking again is safe for every
+ * call this wraps: reads change nothing, and a transaction resent is a duplicate.
+ */
+export async function retrying<T>(what: string, ask: () => Promise<T>, wait = (ms: number) => sleep(ms)): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await ask();
+    } catch (error) {
+      if (attempt === 4) {
+        const reason = (error as { message?: string }).message ?? JSON.stringify(error);
+        throw new ToolError(`${what} failed ${attempt + 1} times: ${reason}`);
+      }
+      await wait(1000 * 2 ** attempt);
+    }
+  }
+}
+
+/**
  * A public RPC is many servers, some a ledger behind. Answers older than our own
  * last confirmed transaction would show a state from before it, which would look
  * like a failing step or a wrong balance, so they are asked for again.
@@ -181,20 +199,23 @@ export class Chain {
   }
 
   private simulate(tx: Transaction) {
-    return upToDate(this.ledger, () => this.server.simulateTransaction(tx));
+    return upToDate(this.ledger, () => retrying("simulation", () => this.server.simulateTransaction(tx)));
   }
 
   private async send(tx: Transaction): Promise<Submitted> {
-    let sent = await this.server.sendTransaction(tx);
+    const submit = () => retrying("sending a transaction", () => this.server.sendTransaction(tx));
+    let sent = await submit();
     for (let attempt = 0; sent.status === "TRY_AGAIN_LATER" && attempt < 5; attempt++) {
       await sleep(1000);
-      sent = await this.server.sendTransaction(tx);
+      sent = await submit();
     }
     if (sent.status !== "PENDING" && sent.status !== "DUPLICATE") {
       const code = sent.errorResult?.result.type ?? "";
       throw new ToolError(`transaction ${sent.hash} rejected: ${sent.status} ${code}`);
     }
-    const result = await this.server.pollTransaction(sent.hash, { attempts: 60, sleepStrategy: () => 500 });
+    const result = await retrying(`waiting for transaction ${sent.hash}`, () =>
+      this.server.pollTransaction(sent.hash, { attempts: 60, sleepStrategy: () => 500 }),
+    );
     if (result.status === "SUCCESS") {
       this.ledger = Math.max(this.ledger, result.ledger);
       this.sequences.set(tx.source, BigInt(tx.sequence));

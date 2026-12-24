@@ -1,0 +1,868 @@
+{
+  "scenario": "blend-pool",
+  "network": "testnet",
+  "testedPoints": [
+    "alice supplies",
+    "bob supplies",
+    "alice withdraws",
+    "bob withdraws"
+  ],
+  "stepDefs": [
+    {
+      "name": "alice supplies",
+      "signer": "alice",
+      "benefits": [
+        "alice"
+      ],
+      "optional": false
+    },
+    {
+      "name": "bob supplies",
+      "signer": "bob",
+      "benefits": [
+        "bob"
+      ],
+      "optional": false
+    },
+    {
+      "name": "alice withdraws",
+      "signer": "alice",
+      "benefits": [
+        "alice"
+      ],
+      "optional": false
+    },
+    {
+      "name": "bob withdraws",
+      "signer": "bob",
+      "benefits": [
+        "bob"
+      ],
+      "optional": false
+    }
+  ],
+  "baseline": {
+    "issuer": "GCEFELDML2QNYPABI2EGBFZOJBHV4GV36UBEYZ7PP75MEAGDC3F5TOQP",
+    "assetContract": "CD2VDU3ZV2PEZOITNM5ISN6CO5DLUGIPXXFKIAP2LL6ZCJMVKKHKHTW4",
+    "contractId": "CBKYTZK32RTNAA4HOTGGPUDLGIPTCQGF26AE3NMDSDVKRU3Y5MRKABHA",
+    "parties": {
+      "admin": "GDY3D3KR4CV3CUOIHBFAKI52ETL7PB2USOP6RN6UH2JHEISVBEJVE5IE",
+      "alice": "GBZHAQRQFTHGLR3M4UZ6KVVW7PGWGHZOJ4LIXSETSU6GZCVRMGMK45YO",
+      "bob": "GBLHPM4ZAH57M2R7FATUXM7PUVTVKV3ZGM2L4J3CYJW3LSDBUMLZNTCM"
+    },
+    "setupTxs": [
+      "d2a02d8a16b089b9d6ab163cb83cf70f90b68c98c5b0157aa4e33a55bc1ce356",
+      "d8505ced043f36d45531e70dd43950b40e5c529a0bcdd5753ff03ec9a8cb808b",
+      "537c1a7e6e9e00c46b807e6a43dbb32b8ab54d3c775e01ea8273bce419d04edb"
+    ],
+    "steps": [
+      {
+        "name": "alice supplies",
+        "ok": true,
+        "txHash": "85a076d60372c04938a438da6986b822a4c64fd919bd9acff4f0a5ed45f68857",
+        "flows": [
+          {
+            "from": "alice",
+            "to": "contract",
+            "amount": "60"
+          }
+        ]
+      },
+      {
+        "name": "bob supplies",
+        "ok": true,
+        "txHash": "55275ccecf424125b89781c6e30e15504359e986494167424a56a23d022dad91",
+        "flows": [
+          {
+            "from": "bob",
+            "to": "contract",
+            "amount": "40"
+          }
+        ]
+      },
+      {
+        "name": "alice withdraws",
+        "ok": true,
+        "txHash": "3459f48661f758b70d80f422761cf80d0f20028c9f5d920b33738dd308395333",
+        "flows": [
+          {
+            "from": "contract",
+            "to": "alice",
+            "amount": "60"
+          }
+        ]
+      },
+      {
+        "name": "bob withdraws",
+        "ok": true,
+        "txHash": "4d6c445925a06547201d3ac4875934c46a5c16777315f1a4776660fccb6e873a",
+        "flows": [
+          {
+            "from": "contract",
+            "to": "bob",
+            "amount": "40"
+          }
+        ]
+      }
+    ],
+    "balances": {
+      "admin": "0",
+      "alice": "100",
+      "bob": "100",
+      "contract": "0"
+    }
+  },
+  "cells": [
+    {
+      "target": "contract",
+      "control": "freeze",
+      "issuer": "GCOO5DGDFA4JLD6CTHM75BQHFK3UH5FV3XDDYMRBPS46SGLG225FFIPS",
+      "assetContract": "CBXSLW6I66RQFTL26RFAPDZYKZIVNJI6ZXRZABCBY5GC2DOCOWDK7HPD",
+      "contractId": "CC2FNQKSXTMPJ3XLOWCXBKYYTF77HI2Q2P2PQ5NW44CSARNZL5WTGFUL",
+      "parties": {
+        "admin": "GA2AXCMLINAY34F7AXRQVROY7PWBXH4IVKATZ5BMPSHT2YOESCTNEA3W",
+        "alice": "GBW6VEOZUVUYIBFTGNALCRB74HJWYQAJKTJPSDPMIB47FUUTJ2OOEUTP",
+        "bob": "GCCVTP24CN2CCSLPKX3T5KIB5HKGPZ2UANI7QIG3SXCTO734AZI3YGE2"
+      },
+      "setupTxs": [
+        "eda08f1b814a16f0ca22767a1e2e826af766ac47137b66f883040ad90a0c6cb0",
+        "3820a033f79a7154d1e76e3141b4c13a1925995b8cb661ac284356f62257be49",
+        "44c5a2c4dd958a7994e12e276c252ba8e7bf4456a146915aad610af60b6a06e4"
+      ],
+      "controlTx": "8f6e3dae584f9d702138c6dbc4312996f22647180c19ba86623cdcc15e8494d1",
+      "steps": [
+        {
+          "name": "alice supplies",
+          "ok": true,
+          "txHash": "e425b586a7a6ba72d32e35ca954836679beb6eb205babf04da3cb048a9a4e438",
+          "flows": [
+            {
+              "from": "alice",
+              "to": "contract",
+              "amount": "60"
+            }
+          ]
+        },
+        {
+          "name": "bob supplies",
+          "ok": true,
+          "txHash": "832f96e589a23d4c59d42f211468eb62bb69d9383356ea7b80fb148bfd5f3fbe",
+          "flows": [
+            {
+              "from": "bob",
+              "to": "contract",
+              "amount": "40"
+            }
+          ]
+        },
+        {
+          "name": "alice withdraws",
+          "ok": false,
+          "error": "asset contract BalanceDeauthorizedError (#11): balance is deauthorized",
+          "assetError": 11
+        },
+        {
+          "name": "bob withdraws",
+          "ok": false,
+          "error": "asset contract BalanceDeauthorizedError (#11): balance is deauthorized",
+          "assetError": 11
+        }
+      ],
+      "balances": {
+        "admin": "0",
+        "alice": "40",
+        "bob": "60",
+        "contract": "100"
+      },
+      "verdict": "INHERENT",
+      "harmed": [
+        "alice",
+        "bob"
+      ],
+      "stuck": "100",
+      "appliedBefore": "alice withdraws",
+      "points": [
+        {
+          "verdict": "INHERENT",
+          "harmed": [
+            "alice",
+            "bob"
+          ],
+          "stuck": "0",
+          "appliedBefore": "alice supplies"
+        },
+        {
+          "verdict": "INHERENT",
+          "harmed": [
+            "alice",
+            "bob"
+          ],
+          "stuck": "60",
+          "appliedBefore": "bob supplies"
+        },
+        {
+          "verdict": "INHERENT",
+          "harmed": [
+            "alice",
+            "bob"
+          ],
+          "stuck": "100",
+          "appliedBefore": "alice withdraws"
+        },
+        {
+          "verdict": "INHERENT",
+          "harmed": [
+            "bob"
+          ],
+          "stuck": "40",
+          "appliedBefore": "bob withdraws"
+        }
+      ]
+    },
+    {
+      "target": "contract",
+      "control": "clawback",
+      "issuer": "GCQC7XDIFABQOBPTZBWKITLUNJILLIRTHUIGB7X2EKRSBXC42XLUXHTV",
+      "assetContract": "CAVB2PPA7V2O5AUITKD7GE5DNXPPUG6N6F5UEW4EZFCLN5VLFWGZ24ZQ",
+      "contractId": "CCJUA4NDESMH5DMEHMWMF5G2IKIRDDVTO6ROL23USASVBH5XOT7XRVAZ",
+      "parties": {
+        "admin": "GDDES4PKFQVKWFJZIXQGZIKG6OJ7UGIOMZB5P7H34IDPOUZZDF7PPNA7",
+        "alice": "GC74IECBNKMCQI4GY4HERCVILFGJQDEJKSNWTHSJO7QD7NVFC4NOPTKG",
+        "bob": "GD4R5LWRDHFHOG4USXPYAYEHGOJQDK5Z2PJYIUTGCS6Z3VRMP272UPBY"
+      },
+      "setupTxs": [
+        "bfe9887554ffc56d9b35206e584cf5b1620e3853cab2b5e0cf861090f0f901a7",
+        "9367ca585649952cf0360d7253f72d466e379f3f2885adc8ea5f6a437b1cfd63",
+        "0ae10cfc81089cb80bbb3eb944f4f1414fef6435395088b7433bc87014548184"
+      ],
+      "controlTx": "1bb20778f102a219891a2cacaaf1695ecd7ca5f720d931c6489c375d30d2d42a",
+      "clawed": "100",
+      "steps": [
+        {
+          "name": "alice supplies",
+          "ok": true,
+          "txHash": "387f0f036648e502ffcdf7ae083c9c09e21a5ace91f9dda19c73e6c80539e986",
+          "flows": [
+            {
+              "from": "alice",
+              "to": "contract",
+              "amount": "60"
+            }
+          ]
+        },
+        {
+          "name": "bob supplies",
+          "ok": true,
+          "txHash": "d35f2fd8c89b46d44df9eee40536307b098343169ef6d8fd0025bd382a48a492",
+          "flows": [
+            {
+              "from": "bob",
+              "to": "contract",
+              "amount": "40"
+            }
+          ]
+        },
+        {
+          "name": "alice withdraws",
+          "ok": false,
+          "error": "asset contract BalanceError (#10)",
+          "assetError": 10
+        },
+        {
+          "name": "bob withdraws",
+          "ok": false,
+          "error": "asset contract BalanceError (#10)",
+          "assetError": 10
+        }
+      ],
+      "balances": {
+        "admin": "0",
+        "alice": "40",
+        "bob": "60",
+        "contract": "0"
+      },
+      "verdict": "INHERENT",
+      "harmed": [
+        "alice",
+        "bob"
+      ],
+      "stuck": "0",
+      "appliedBefore": "alice withdraws",
+      "points": [
+        {
+          "verdict": "INHERENT",
+          "harmed": [
+            "alice"
+          ],
+          "stuck": "0",
+          "appliedBefore": "bob supplies"
+        },
+        {
+          "verdict": "INHERENT",
+          "harmed": [
+            "alice",
+            "bob"
+          ],
+          "stuck": "0",
+          "appliedBefore": "alice withdraws"
+        },
+        {
+          "verdict": "INHERENT",
+          "harmed": [
+            "bob"
+          ],
+          "stuck": "0",
+          "appliedBefore": "bob withdraws"
+        }
+      ]
+    },
+    {
+      "target": "admin",
+      "control": "freeze",
+      "issuer": "GC5DS3DK3XM4QVIQCZ5ZEMDENWJ76ZPJBAJTIMBG26W6ON2UCA2SPSCO",
+      "assetContract": "CBSYIXWVTLDFF44AFHEIYRBBF4B6BPFOI6QOVQJNGWP5ZURXJR24AEVM",
+      "contractId": "CCACDWFBU3LA6OYFUJUQYQSQMPE4KYIAAZLVUKHCM56ZHGHXM6Y7AX5A",
+      "parties": {
+        "admin": "GC4AB6IYOEUSTSSJV3B7J4LJEJ42N5WFKMEW26YAGLGGFHDYGUVL3ZP4",
+        "alice": "GDWXO3YWY63KWIQNHGP3FN65RTAYYQEWXTNORTUAHG2PHRWWJPLQIIXU",
+        "bob": "GCPV2TFZRYVJDGLZCIKEPUWO43SWGLAQ7NMQKDFBSOQEZ4A5NGY42ODG"
+      },
+      "setupTxs": [
+        "49dca39db8ad39e602469b779355529fae4ae82ed7f9d5aee587ceeef1c5bb7a",
+        "a87c0912498676976e9fc520319af96350cd4a7543723150b64887c583b26f2d",
+        "6a9b94f56d0f05a34d91789264cb9ed2e5f877826d3dfb872679e452c2265e8c"
+      ],
+      "controlTx": "937297135eadb742af2000d3c57eeab11e990bfd3badc0d1db885fc6c1e1eb86",
+      "steps": [
+        {
+          "name": "alice supplies",
+          "ok": true,
+          "txHash": "847157e341de9316eaa8f166cb15d695758d61d1fe9ce067370637af305f6a1d",
+          "flows": [
+            {
+              "from": "alice",
+              "to": "contract",
+              "amount": "60"
+            }
+          ]
+        },
+        {
+          "name": "bob supplies",
+          "ok": true,
+          "txHash": "a836203a8422b0e111a0fa1558d4c3b95886d222f3f05f296b7d7c312e053247",
+          "flows": [
+            {
+              "from": "bob",
+              "to": "contract",
+              "amount": "40"
+            }
+          ]
+        },
+        {
+          "name": "alice withdraws",
+          "ok": true,
+          "txHash": "9cb40eda4b03651ee51d2179102a3de6ad52f9d3b79a92ebc04f8d1dc68eb748",
+          "flows": [
+            {
+              "from": "contract",
+              "to": "alice",
+              "amount": "60"
+            }
+          ]
+        },
+        {
+          "name": "bob withdraws",
+          "ok": true,
+          "txHash": "bdaa1d5d351c990f62eb016a4ec41ed70c9f4d9b47f19c1f96ace16d44cb00c6",
+          "flows": [
+            {
+              "from": "contract",
+              "to": "bob",
+              "amount": "40"
+            }
+          ]
+        }
+      ],
+      "balances": {
+        "admin": "0",
+        "alice": "100",
+        "bob": "100",
+        "contract": "0"
+      },
+      "verdict": "NO_EFFECT",
+      "harmed": [],
+      "stuck": "0",
+      "appliedBefore": "alice supplies",
+      "points": [
+        {
+          "verdict": "NO_EFFECT",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "alice supplies"
+        },
+        {
+          "verdict": "NO_EFFECT",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "bob supplies"
+        },
+        {
+          "verdict": "NO_EFFECT",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "alice withdraws"
+        },
+        {
+          "verdict": "NO_EFFECT",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "bob withdraws"
+        }
+      ]
+    },
+    {
+      "target": "admin",
+      "control": "clawback",
+      "issuer": "GDLD2PAW7PAHBOJRZSW24DUEEYP66DUY7EAYIWIPY2W5DIGSIWA5LUGM",
+      "assetContract": "CC3FBH2AIOACIIWXOSPJQROEUOAWMTWU2SZAGCDURVIXMT5KXGNAOFAO",
+      "contractId": "CBQ7MQPWX3RK3Y3RETGUACHMVE3QCSNDZBPGMWNYZWQ55BV2SPQBMFF2",
+      "parties": {
+        "admin": "GCM5C2CFH4D5UORV3QYVZGAA7DU3NFVO5M7C57R2DYBTC666GYY5U5LT",
+        "alice": "GC2Q7F3TQBCWISISSTSK4LWRO5RRNJL2SV7VNAB5LVCDPZGY3JG6GZWX",
+        "bob": "GBKVH5X4YJ2UCQSZUZPQSNWAOU57FK732NYU7KJ3OHP6LYV4P6SNEC7N"
+      },
+      "setupTxs": [
+        "19d16650c1f14590eb96a28fa67c40c749527e9a80c2e5e0b4b4551380c1603e",
+        "8a2201ca80a436eaa5ab554b7cf7bbb7d3a8def29b905e794787353e5f099ca7",
+        "cc1aefb81f78a601d9944ce3f1c0657d29a98f2696f186a30a25130c9b9c1339"
+      ],
+      "steps": [
+        {
+          "name": "alice supplies",
+          "ok": true,
+          "txHash": "9ba362a6bf8979f2a7c2f157dd14e4abc617ac89dcf717e145a845a11f3f9633",
+          "flows": [
+            {
+              "from": "alice",
+              "to": "contract",
+              "amount": "60"
+            }
+          ]
+        },
+        {
+          "name": "bob supplies",
+          "ok": true,
+          "txHash": "db477872f5309ea8526698c5722f8eca7f94e2ac309369b6fbff13d336e2934f",
+          "flows": [
+            {
+              "from": "bob",
+              "to": "contract",
+              "amount": "40"
+            }
+          ]
+        },
+        {
+          "name": "alice withdraws",
+          "ok": true,
+          "txHash": "e0c62fc6cbeae2791a7a2d687aebfd93c3ce047d53fb8033c66e60de2739d16b",
+          "flows": [
+            {
+              "from": "contract",
+              "to": "alice",
+              "amount": "60"
+            }
+          ]
+        },
+        {
+          "name": "bob withdraws",
+          "ok": true,
+          "txHash": "c94ebfaf1b1bdddb9df5ff66faff53b6c67887730d5d0ad414b4be5958b628c7",
+          "flows": [
+            {
+              "from": "contract",
+              "to": "bob",
+              "amount": "40"
+            }
+          ]
+        }
+      ],
+      "balances": {
+        "admin": "0",
+        "alice": "100",
+        "bob": "100",
+        "contract": "0"
+      },
+      "verdict": "NOT_EXERCISED",
+      "harmed": [],
+      "stuck": "0",
+      "points": []
+    },
+    {
+      "target": "alice",
+      "control": "freeze",
+      "issuer": "GBHPOOYTP3IHOO2TSEGUT2QC5NQNOZW53JB7IRFM2QHYXFNX5ZGZOIXN",
+      "assetContract": "CAHV5R3ZU4FGTWD5NIZXSFBMU7RJFA7SXPGPORNPLKEV2CD7QWQ667XO",
+      "contractId": "CCTN6YTGLJRVE5ZQKL42NEZFSXGXN5U5IPHVMBVPLJVNNWQWI3UYKKPJ",
+      "parties": {
+        "admin": "GDX4WYD5G623C5ZBP3V6KGFLA7DXWVVX5J5AE3L76DLXN2HQK4COVA7N",
+        "alice": "GBHFXZNDP272ZG64P3L4UCZLQCYOQDPMQXULLOYKORW4ODWFLZIYNH24",
+        "bob": "GCMZBZQYYM6UULAL6I6Z5ESD357DG2W4CRYKSMRJVPITFM3UUX4BW3JC"
+      },
+      "setupTxs": [
+        "e1d3a8f8b55c52540524dc854bab1769c40b4be175c2e8a37429af21aad92a38",
+        "017cc802cc2098e2bce8cbb68846365310972ec59f50aea6f79da77fbbd6d6ba",
+        "9ce3cf4ec865537cae1fb924fb628e02acc670e8151a37f2935b09f331b03820"
+      ],
+      "controlTx": "829c4a0c616a82ca78385f27908389acd0b8d54082f1bd4ae80ba8130e48ae6b",
+      "steps": [
+        {
+          "name": "alice supplies",
+          "ok": false,
+          "error": "asset contract BalanceDeauthorizedError (#11): balance is deauthorized",
+          "assetError": 11
+        },
+        {
+          "name": "bob supplies",
+          "ok": true,
+          "txHash": "5f20afa7e5fa4b61e482b7b47b71e6d9bd4e26ae9ca8e3ca0e4afdaf76c1408e",
+          "flows": [
+            {
+              "from": "bob",
+              "to": "contract",
+              "amount": "40"
+            }
+          ]
+        },
+        {
+          "name": "alice withdraws",
+          "ok": false,
+          "error": "contract under test InvalidBTokenBurnAmount (#1217)"
+        },
+        {
+          "name": "bob withdraws",
+          "ok": true,
+          "txHash": "fa27980365aa561c14db728f9cb371d8d71a818fcd78999f07333793a35241c1",
+          "flows": [
+            {
+              "from": "contract",
+              "to": "bob",
+              "amount": "40"
+            }
+          ]
+        }
+      ],
+      "balances": {
+        "admin": "0",
+        "alice": "100",
+        "bob": "100",
+        "contract": "0"
+      },
+      "verdict": "CONTAINED",
+      "harmed": [],
+      "stuck": "0",
+      "appliedBefore": "alice supplies",
+      "points": [
+        {
+          "verdict": "CONTAINED",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "alice supplies"
+        },
+        {
+          "verdict": "CONTAINED",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "bob supplies"
+        },
+        {
+          "verdict": "CONTAINED",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "alice withdraws"
+        },
+        {
+          "verdict": "NO_EFFECT",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "bob withdraws"
+        }
+      ]
+    },
+    {
+      "target": "alice",
+      "control": "clawback",
+      "issuer": "GDKBDIVKGES3SBWAXLBXOK7HSZVKVBFHCFBFCDDTKQQNYNW2MRU5P4QX",
+      "assetContract": "CACRKD2XOKFENTQXGYXW2TCSTNK3OIXHQWQZ6MB6S2UTYZ65YJZWRTGY",
+      "contractId": "CCFG6EWOXHWGLGJ7QGYAIAQMQ7VPDKMOSVZNIFLIKAF5NT7LSYI2MXFR",
+      "parties": {
+        "admin": "GA3NB4U4SOQTAWBJ47WS2VCXCTTJVPDYQDW5XLHTLG4RK6VJ2F3KMYSJ",
+        "alice": "GDTDPGKQ3XXNQ3UUT34AWXZJKFRJ333V53AGETGXMZY3NKSU4V44LI5I",
+        "bob": "GD7Z7ZMVUKLJQFN7YW2NVT5KP5OZPKZJTONREVIUBJ65PWY43GJOHNVK"
+      },
+      "setupTxs": [
+        "a83459c4a524556b5446d39856587976c7579e6fd12911581474cbd8eddc8821",
+        "58642401aecc1117677fdde8973f0a34767835cc29336a6429480112d28043bd",
+        "4aefac75f4b6a4333974df916b17082085e624aeccac5cdf2f0f08449d29e010"
+      ],
+      "controlTx": "5ed33df5645466a9c0af809934cfae8a2418f0ed5b9d2d81bd6942064cd5424b",
+      "clawed": "100",
+      "steps": [
+        {
+          "name": "alice supplies",
+          "ok": false,
+          "error": "asset contract BalanceError (#10)",
+          "assetError": 10
+        },
+        {
+          "name": "bob supplies",
+          "ok": true,
+          "txHash": "b42d22d0bcdf04dbfb7778344d47c8cd3154acd1eefee110a9ed6129178b6d55",
+          "flows": [
+            {
+              "from": "bob",
+              "to": "contract",
+              "amount": "40"
+            }
+          ]
+        },
+        {
+          "name": "alice withdraws",
+          "ok": false,
+          "error": "contract under test InvalidBTokenBurnAmount (#1217)"
+        },
+        {
+          "name": "bob withdraws",
+          "ok": true,
+          "txHash": "9990f4aee4dcc75fb786a706cc3b0d572f8d6999627576bf512a47fb2f770895",
+          "flows": [
+            {
+              "from": "contract",
+              "to": "bob",
+              "amount": "40"
+            }
+          ]
+        }
+      ],
+      "balances": {
+        "admin": "0",
+        "alice": "0",
+        "bob": "100",
+        "contract": "0"
+      },
+      "verdict": "CONTAINED",
+      "harmed": [],
+      "stuck": "0",
+      "appliedBefore": "alice supplies",
+      "points": [
+        {
+          "verdict": "CONTAINED",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "alice supplies"
+        },
+        {
+          "verdict": "CONTAINED",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "bob supplies"
+        },
+        {
+          "verdict": "CONTAINED",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "alice withdraws"
+        },
+        {
+          "verdict": "CONTAINED",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "bob withdraws"
+        }
+      ]
+    },
+    {
+      "target": "bob",
+      "control": "freeze",
+      "issuer": "GA5JQ3O5JDEMTUN2CQU67QHH7NBCKGGIK2OSSSTGDMKAKPXJG4ELTUZZ",
+      "assetContract": "CCOGDAKPSDVNLNVJWSCBNV4SQEDFE3UQTZTWZ72JGCA2RRRNBUDNAUTH",
+      "contractId": "CBEMW6AASGQCFBOU2JC42CD5TJUMH3D6VDGR3Y6GSA4MGO66VMCEYQYM",
+      "parties": {
+        "admin": "GCBUOH7K23MHJTJTFO3GW6CXH44MCWC2N3C7K2SLQVJCCIJRKEWX6BHV",
+        "alice": "GDZRS2UPZQ6EBZ7DE6NTNKFY5EH5TRMONVP34VZCEBMBKRSWAUTM6WMM",
+        "bob": "GDEJRPNUBWSYUUF4IUQF5AHUS26ESPQPYYEBS3O7SGSOEUEAE5WIM3MV"
+      },
+      "setupTxs": [
+        "30b4dc8053dafd8005bd8039eda6d7de7be6f06eff80a5aa50387d785f37b748",
+        "e4165eb051b40c22c133861653cf5e24b3db1e903d649456c70bca35a13fd92c",
+        "235cf9e1596c0bcc50315d1571ed983e0bcf1f04d33fff19aea8cb3459deeb4a"
+      ],
+      "controlTx": "7a9ea7201ed14cf6a597b821833c5aee278ab1ab478be6d125c58ef5f362d0ec",
+      "steps": [
+        {
+          "name": "alice supplies",
+          "ok": true,
+          "txHash": "0cd87e781a042f3cd1f6bd524426895a8227dd6c8157b73f86d6234bc43592b9",
+          "flows": [
+            {
+              "from": "alice",
+              "to": "contract",
+              "amount": "60"
+            }
+          ]
+        },
+        {
+          "name": "bob supplies",
+          "ok": false,
+          "error": "asset contract BalanceDeauthorizedError (#11): balance is deauthorized",
+          "assetError": 11
+        },
+        {
+          "name": "alice withdraws",
+          "ok": true,
+          "txHash": "38f6fde285599963e6af92763f48c838fc24111754e4e32df8616e435f429ffd",
+          "flows": [
+            {
+              "from": "contract",
+              "to": "alice",
+              "amount": "60"
+            }
+          ]
+        },
+        {
+          "name": "bob withdraws",
+          "ok": false,
+          "error": "contract under test InvalidBTokenBurnAmount (#1217)"
+        }
+      ],
+      "balances": {
+        "admin": "0",
+        "alice": "100",
+        "bob": "100",
+        "contract": "0"
+      },
+      "verdict": "CONTAINED",
+      "harmed": [],
+      "stuck": "0",
+      "appliedBefore": "alice supplies",
+      "points": [
+        {
+          "verdict": "CONTAINED",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "alice supplies"
+        },
+        {
+          "verdict": "CONTAINED",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "bob supplies"
+        },
+        {
+          "verdict": "CONTAINED",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "alice withdraws"
+        },
+        {
+          "verdict": "CONTAINED",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "bob withdraws"
+        }
+      ]
+    },
+    {
+      "target": "bob",
+      "control": "clawback",
+      "issuer": "GCEPQM5LUJ4I37YSWROPRS3EKUIDVOOBSLQKAO67AMH32GOW7PD4QV4F",
+      "assetContract": "CDG7SVYBMD4DU4Y5MO34QEDEBSXZDXF7FDRX3TMOUBWPPWZ5AFOX4A6F",
+      "contractId": "CC3IPB3OKOCD5EN7LMTRUZTPBPGYXDLFBQIJGTC5QTMJQRXJK2LSMSHC",
+      "parties": {
+        "admin": "GD3RU4WXHTWTJFLNGF3EP3THCQTNX4CLYARCYIZ3EB2FNHN6EKHRAYLJ",
+        "alice": "GBE5LMIA4RSKI4NF2ZMTBO7SFFI4FGRCTLPVDZ35AY5W4DKSXU4ZG2UY",
+        "bob": "GAZ6L34JYMTZQ5TWSVTCI7W3EXJY2IN7ZZ7MYYA2ZOURT765EUAUXAHV"
+      },
+      "setupTxs": [
+        "2606278eeaf2b1635a82923c50283d7d9954dd550dd2ddff3d39d760e5a59add",
+        "bed57a592263003acaf29c6c80e876abba537b0d76ac5ec8dcafdde026b43e38",
+        "80d6cf368e709c6095f197c981f866ed5d259be03e9f4d80be13f86d231406f2"
+      ],
+      "controlTx": "2b715d265efb583e994ef3bc3f6814b1ad00e09b2cc9653337fb100b8cc4f16f",
+      "clawed": "100",
+      "steps": [
+        {
+          "name": "alice supplies",
+          "ok": true,
+          "txHash": "4ede858bbb58204fcb483e6af6798d7c87dc2afd9eea34852dcbe27babd1525c",
+          "flows": [
+            {
+              "from": "alice",
+              "to": "contract",
+              "amount": "60"
+            }
+          ]
+        },
+        {
+          "name": "bob supplies",
+          "ok": false,
+          "error": "asset contract BalanceError (#10)",
+          "assetError": 10
+        },
+        {
+          "name": "alice withdraws",
+          "ok": true,
+          "txHash": "ab8c5f99791cffec7374b9eafcdc1f4fa34133d6b2b96716f2dcfb9c7975f00d",
+          "flows": [
+            {
+              "from": "contract",
+              "to": "alice",
+              "amount": "60"
+            }
+          ]
+        },
+        {
+          "name": "bob withdraws",
+          "ok": false,
+          "error": "contract under test InvalidBTokenBurnAmount (#1217)"
+        }
+      ],
+      "balances": {
+        "admin": "0",
+        "alice": "100",
+        "bob": "0",
+        "contract": "0"
+      },
+      "verdict": "CONTAINED",
+      "harmed": [],
+      "stuck": "0",
+      "appliedBefore": "alice supplies",
+      "points": [
+        {
+          "verdict": "CONTAINED",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "alice supplies"
+        },
+        {
+          "verdict": "CONTAINED",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "bob supplies"
+        },
+        {
+          "verdict": "CONTAINED",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "alice withdraws"
+        },
+        {
+          "verdict": "CONTAINED",
+          "harmed": [],
+          "stuck": "0",
+          "appliedBefore": "bob withdraws"
+        }
+      ]
+    }
+  ],
+  "exitCode": 0
+}

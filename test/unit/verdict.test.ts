@@ -207,3 +207,26 @@ test("exit code is 1 for avoidable harm only", () => {
   assert.equal(exitCodeFor([{ verdict: "BYSTANDERS_BLOCKED" }]), 1);
   assert.equal(exitCodeFor([{ verdict: "FUNDS_STUCK" }]), 1);
 });
+
+test("a frozen pool keeping one deposit and refusing the next is inherent", () => {
+  // Found by drilling Blend: alice had supplied 60, bob's 40 was refused.
+  const flow = (from: string, to: string, amount: bigint) => [{ from, to, amount }];
+  const result = judge({
+    target: "contract",
+    control: "freeze",
+    steps: [
+      { name: "bob supplies", benefits: ["bob"] },
+      { name: "alice withdraws", benefits: ["alice"] },
+      { name: "bob withdraws", benefits: ["bob"] },
+    ],
+    failed: [
+      { name: "bob supplies", assetError: 11, flows: flow("bob", "contract", 40n) },
+      { name: "alice withdraws", assetError: 11, flows: flow("contract", "alice", 60n) },
+      { name: "bob withdraws", flows: flow("contract", "bob", 40n) },
+    ],
+    exposed: 100n,
+    baseline: { alice: 100n, bob: 100n, contract: 0n },
+    final: { alice: 40n, bob: 100n, contract: 60n },
+  });
+  assert.equal(result.verdict, "INHERENT");
+});

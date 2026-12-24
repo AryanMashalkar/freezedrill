@@ -1,0 +1,218 @@
+{
+  "name": "blend-pool",
+  "asset": {
+    "revocable": true,
+    "clawback": true
+  },
+  "parties": [
+    "admin",
+    "alice",
+    "bob"
+  ],
+  "mint": {
+    "alice": "100",
+    "bob": "100"
+  },
+  "contract": {
+    "wasm": "../contracts/wasm/blend_pool.wasm",
+    "constructor": [
+      "@admin",
+      {
+        "string": "drill"
+      },
+      {
+        "address": "CAZOKR2Y5E2OSWSIBRVZMJ47RUTQPIGVWSAQ2UISGAVC46XKPGDG5PKI"
+      },
+      {
+        "u32": 0
+      },
+      {
+        "u32": 4
+      },
+      {
+        "i128": "0"
+      },
+      {
+        "address": "CBDVWXT433PRVTUNM56C3JREF3HIZHRBA64NB2C3B2UNCKIS65ZYCLZA"
+      },
+      {
+        "address": "CB22KRA3YZVCNCQI64JQ5WE7UY2VAV7WFLK6A2JN3HEX56T2EDAFO7QF"
+      }
+    ],
+    "deployer": "admin"
+  },
+  "setup": [
+    {
+      "call": "queue_set_reserve",
+      "signer": "admin",
+      "args": [
+        "@asset",
+        {
+          "struct": {
+            "index": {
+              "u32": 0
+            },
+            "decimals": {
+              "u32": 7
+            },
+            "c_factor": {
+              "u32": 9500000
+            },
+            "l_factor": {
+              "u32": 9500000
+            },
+            "util": {
+              "u32": 8000000
+            },
+            "max_util": {
+              "u32": 9500000
+            },
+            "r_base": {
+              "u32": 100000
+            },
+            "r_one": {
+              "u32": 500000
+            },
+            "r_two": {
+              "u32": 5000000
+            },
+            "r_three": {
+              "u32": 15000000
+            },
+            "reactivity": {
+              "u32": 20
+            },
+            "supply_cap": {
+              "i128": "1000000000000000"
+            },
+            "enabled": {
+              "bool": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "call": "set_reserve",
+      "signer": "admin",
+      "args": [
+        "@asset"
+      ]
+    },
+    {
+      "call": "set_status",
+      "signer": "admin",
+      "args": [
+        {
+          "u32": 2
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "name": "alice supplies",
+      "benefits": [
+        "alice"
+      ],
+      "call": "submit",
+      "signer": "alice",
+      "args": [
+        "@alice",
+        "@alice",
+        "@alice",
+        [
+          {
+            "struct": {
+              "address": "@asset",
+              "amount": {
+                "amount": "60"
+              },
+              "request_type": {
+                "u32": 0
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "bob supplies",
+      "benefits": [
+        "bob"
+      ],
+      "call": "submit",
+      "signer": "bob",
+      "args": [
+        "@bob",
+        "@bob",
+        "@bob",
+        [
+          {
+            "struct": {
+              "address": "@asset",
+              "amount": {
+                "amount": "40"
+              },
+              "request_type": {
+                "u32": 0
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "alice withdraws",
+      "benefits": [
+        "alice"
+      ],
+      "call": "submit",
+      "signer": "alice",
+      "args": [
+        "@alice",
+        "@alice",
+        "@alice",
+        [
+          {
+            "struct": {
+              "address": "@asset",
+              "amount": {
+                "amount": "60"
+              },
+              "request_type": {
+                "u32": 1
+              }
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "name": "bob withdraws",
+      "benefits": [
+        "bob"
+      ],
+      "call": "submit",
+      "signer": "bob",
+      "args": [
+        "@bob",
+        "@bob",
+        "@bob",
+        [
+          {
+            "struct": {
+              "address": "@asset",
+              "amount": {
+                "amount": "40"
+              },
+              "request_type": {
+                "u32": 1
+              }
+            }
+          }
+        ]
+      ]
+    }
+  ]
+}

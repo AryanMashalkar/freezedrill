@@ -51,6 +51,8 @@ export interface Run {
   balances: Balances;
 }
 
+const uploads = new WeakMap<Chain, Map<string, Promise<unknown>>>();
+
 /** A brand-new issuer, asset, funded parties and contract instance. */
 export class World {
   /** What setup calls returned, by the name they saved it as. */
@@ -98,13 +100,26 @@ export class World {
     return world;
   }
 
+  /** The code is the same in every world, so it is uploaded once per connection. */
+  private upload(): Promise<unknown> {
+    let pending = uploads.get(this.chain);
+    if (!pending) uploads.set(this.chain, (pending = new Map()));
+    const id = hash(this.binary.wasm).toString();
+    let upload = pending.get(id);
+    if (!upload) pending.set(id, (upload = this.chain.soroban(this.issuer, Operation.uploadContractWasm({ wasm: this.binary.wasm }))));
+    return upload;
+  }
+
   private async deploy(): Promise<void> {
-    await this.chain.soroban(this.issuer, Operation.uploadContractWasm({ wasm: this.binary.wasm }));
+    await this.upload();
+    // A constructor that requires a party's authorization needs that party to deploy.
+    const name = this.scenario.contract.deployer;
+    const deployer = name === undefined ? this.issuer : this.parties.get(name)!;
     const result = await this.chain
       .soroban(
-        this.issuer,
+        deployer,
         Operation.createCustomContract({
-          address: new Address(this.issuer.publicKey()),
+          address: new Address(deployer.publicKey()),
           wasmHash: hash(this.binary.wasm),
           salt: randomBytes(32),
           constructorArgs: this.scenario.contract.constructor.map((a) => this.toScVal(a)),

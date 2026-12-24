@@ -43,7 +43,7 @@ export interface DrillOptions {
 }
 
 /** Public testnet services rate limit, so drill fewer worlds at once there. */
-const CONCURRENCY: Record<NetworkName, number> = { local: 8, testnet: 3 };
+const CONCURRENCY: Record<NetworkName, number> = { local: 8, testnet: Number(process.env.FREEZEDRILL_CONCURRENCY ?? 8) };
 
 export async function loadContract(path: string): Promise<ContractBinary> {
   let wasm: Uint8Array;

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -55,4 +56,15 @@ test("shipped scenarios are valid", async () => {
     const file = fileURLToPath(new URL(`../../../scenarios/${name}.json`, import.meta.url));
     assert.equal((await loadScenario(file)).name, name);
   }
+});
+
+test("a deployer must be a party and a literal address must be well formed", async () => {
+  const load = async () => JSON.parse(await readFile(new URL("../../../scenarios/blend-pool.json", import.meta.url), "utf8"));
+  assert.equal(parseScenario(await load()).contract.deployer, "admin");
+  const stranger = await load();
+  stranger.contract.deployer = "mallory";
+  assert.throws(() => parseScenario(stranger), /unknown party/);
+  const typo = await load();
+  typo.contract.constructor[2] = { address: "CNOPE" };
+  assert.throws(() => parseScenario(typo), /contract or account address/);
 });

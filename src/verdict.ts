@@ -106,10 +106,11 @@ function unavoidable({ target, control, failed, lost, stuck, exposed }: {
       neverPaidIn += netOutflow(flows, source!);
       // A refused payment that never touched the contract starves nothing.
       starved ||= flows.some((f) => f.to === CONTRACT);
+    } else if (own && refused && paid > 0n) {
+      // Checked before `starved`: a frozen contract also refuses money it did receive.
+      fromBalance += paid;
     } else if (starved && paid > 0n && sources.size === 0) {
       // Nothing to add: this money is already counted as never paid in.
-    } else if (own && refused && paid > 0n) {
-      fromBalance += paid;
     } else {
       return false;
     }

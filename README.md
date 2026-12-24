@@ -16,11 +16,10 @@ Node 22.12 or newer. One command, on Stellar testnet, no Docker, no Rust, no key
 npm ci && node dist/src/cli.js run scenarios/batch-payout.json --network testnet
 ```
 
-It takes about 3 minutes and exits with code 1: `batch-payout` is meant to fail. Exit code 2 means
-the public network got in the way and there is no verdict (seen once in 7 tries): run it again.
- `npm run demo -- --network testnet`
-runs all three sample scenarios and took about 27 minutes here, because every cell gets new
-accounts from friendbot. Behind an HTTP proxy, set `NODE_USE_ENV_PROXY=1` (Node 22.21+).
+It takes about 2 minutes and exits with code 1: `batch-payout` is meant to fail. Exit code 2 means
+the tool or the public network failed and there is no verdict: run it again.
+`npm run demo -- --network testnet` runs three sample scenarios and took about 7 minutes here.
+Behind an HTTP proxy, set `NODE_USE_ENV_PROXY=1` (Node 22.21+).
 
 On a local network the demo took under 2 minutes:
 
@@ -75,6 +74,30 @@ nothing to pay after that.
 Exit codes: `0` no avoidable harm beyond the target in the cells exercised, `1` at least one
 `FUNDS_STUCK` or `BYSTANDERS_BLOCKED`, `2` tool error, so no verdict.
 
+## Run against Blend's lending pool
+
+[`scenarios/blend-pool.json`](scenarios/blend-pool.json) deploys a fresh copy of
+[Blend](https://github.com/blend-capital/blend-contracts-v2)'s v2 pool code, adds a
+freezable asset to it, and has two lenders deposit and withdraw. It runs on testnet only,
+because the pool points at Blend's testnet backstop and mock oracle.
+
+```sh
+node dist/src/cli.js run scenarios/blend-pool.json --network testnet
+```
+
+Result on 24 December 2026 ([report](docs/sample-reports/blend-pool.md)): freezing or clawing
+back one lender never blocks the other. Freezing or clawing back the pool itself stops both,
+which no contract code can prevent. **Only deposits and withdrawals were tested**, not
+borrowing or liquidations, and this is not an audit of Blend.
+
+This drill also exposed a wrong verdict in FreezeDrill (a frozen pool was reported as
+`FUNDS_STUCK` instead of `INHERENT`), which is now fixed and covered by a test.
+
+## Which real assets this applies to
+
+USDC on Stellar can be frozen; PYUSD can be frozen and clawed back. The table, read from
+mainnet, is in [docs/real-assets.md](docs/real-assets.md).
+
 ## Your own contract
 
 ```sh
@@ -96,7 +119,7 @@ a file in [`scenarios/`](scenarios/). Fields:
 | --- | --- |
 | `asset` | `{ "revocable": bool, "clawback": bool }` |
 | `parties`, `mint` | names, and token amounts given to them before setup |
-| `contract` | `wasm` (relative to the file) and `constructor` arguments |
+| `contract` | `wasm` (relative to the file), `constructor` arguments, and optionally the `deployer` party |
 | `setup` | calls made before any control; `"as": "id"` saves what one returns |
 | `steps` | `name`, `call`, `signer`, `args`, `benefits` (who loses if it fails), `optional` |
 | `cosigners` | on a setup call or step: other parties whose authorization it needs |
@@ -105,7 +128,8 @@ Arguments: `"@party"`, `"@asset"`, `"@contract"`, `"$id"` (a saved result), arra
 tuple), or one typed value: `{"amount": "12.5"}` (i128 in token units), `{"i128": "1"}`,
 `{"i64": "1"}`, `{"u64": "1"}`, `{"u32": 1}`, `{"bool": true}`, `{"symbol": "x"}`,
 `{"string": "x"}`, `{"bytes": "00ff"}`, `{"map": [[k, v]]}`, `{"struct": {"field": v}}`,
-`{"enum": "Name"}` or `{"enum": ["Name", v]}`, `{"void": true}` (`None`).
+`{"enum": "Name"}` or `{"enum": ["Name", v]}`, `{"void": true}` (`None`),
+`{"address": "C..."}` (something already on the network).
 
 Put funding in `setup` unless a freeze before it is part of what you want to test. Mark
 alternative ways to get paid `"optional": true`: final balances then decide.

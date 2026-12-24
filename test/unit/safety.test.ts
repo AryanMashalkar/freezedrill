@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { Networks } from "@stellar/stellar-sdk";
 import { assetRefusal, decodeError } from "../../src/errors.js";
 import { describeFlags, inspect, parseAsset } from "../../src/inspect.js";
-import { Chain, NETWORKS, assertNotMainnet, friendbotDelay, upToDate } from "../../src/network.js";
+import { Chain, NETWORKS, assertNotMainnet, friendbotDelay, upToDate, retrying } from "../../src/network.js";
 
 test("refuses the mainnet passphrase", async () => {
   assert.throws(() => assertNotMainnet(Networks.PUBLIC), /mainnet/);
@@ -86,4 +86,15 @@ test("inspect gives up on a Horizon that never answers", async (t) => {
   });
   const asset = "USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN";
   await assert.rejects(inspect(asset, "mainnet", 20), /Horizon request failed.*timeout/i);
+});
+
+test("a dropped request is asked again, and a dead endpoint is named", async () => {
+  const noWait = async () => {};
+  let calls = 0;
+  const flaky = async () => {
+    if (++calls < 3) throw new Error("socket hang up");
+    return "ok";
+  };
+  assert.equal(await retrying("simulation", flaky, noWait), "ok");
+  await assert.rejects(retrying("simulation", async () => Promise.reject(new Error("503")), noWait), /simulation failed 5 times: 503/);
 });

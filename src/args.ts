@@ -20,6 +20,7 @@ export function toScVal(arg: Arg, refs: References): xdr.ScVal {
     const name = arg.slice(1);
     return arg.startsWith("$") ? refs.result(name) : new Address(refs.address(name)).toScVal();
   }
+  if ("address" in arg) return new Address(arg.address).toScVal();
   if ("amount" in arg) return nativeToScVal(toStroops(arg.amount), { type: "i128" });
   if ("i128" in arg) return nativeToScVal(BigInt(arg.i128), { type: "i128" });
   if ("i64" in arg) return nativeToScVal(BigInt(arg.i64), { type: "i64" });
