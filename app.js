@@ -186,7 +186,7 @@ function draw() {
         return b;
       }),
     );
-  press("contracts", REPORTS.map((r) => [NAMES[r.scenario] ?? r.scenario, r === report, () => load(r)]));
+  press("contracts", REPORTS.map((r) => [NAMES[r.scenario] ?? r.scenario, r === report, () => { load(r); play(null); }]));
   press("control", ["freeze", "clawback"].map((c) => [c === "freeze" ? "Freeze" : "Claw back", c === control, () => { control = c; draw(); }]));
 
   const cells = [el("span"), el("span", "", "Freeze"), el("span", "", "Claw back")];
@@ -221,15 +221,19 @@ function load(next) {
   $("stage").replaceChildren(...columns);
   Object.entries(start).forEach(([n, v]) => setAmount(n, v));
   $("lead").textContent = LEADS[report.scenario] ?? "";
-  return play(null);
 }
 
 $("replay").onclick = () => play(null);
+load(report);
 
-// First visit: show a clean run, then freeze one person, unless the viewer has already chosen something.
-load(report).then(async (finished) => {
-  if (!finished || still.matches) return;
+// When the drill first scrolls into view: a clean run, then freeze Bob, unless the viewer has chosen something.
+const watch = new IntersectionObserver(async ([entry]) => {
+  if (!entry.isIntersecting) return;
+  watch.disconnect();
+  if (shown || still.matches) return;
+  if (!(await play(null))) return;
   const mine = token;
   await sleep(1400);
   if (mine === token) play(cellFor("bob", "freeze"));
-});
+}, { threshold: 0.35 });
+watch.observe($("stage"));
