@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FreezeDrill</title>
+<meta name="claude:search" content="Animated replay of FreezeDrill results on Stellar testnet. Freeze or claw back a wallet or a contract and watch which payments still go through and which money gets stuck.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Figtree:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <strong class="brand">FreezeDrill</strong>
+    <nav id="contracts" aria-label="Contract under test"></nav>
+  </header>
+
+  <h1>Freeze one wallet.<br>See who else gets stuck.</h1>
+  <p class="lead" id="lead"></p>
+
+  <div class="controls">
+    <div id="control" class="seg" role="group" aria-label="What the issuer does"></div>
+    <span>Then tap a wallet or the contract.</span>
+    <button id="replay" type="button">Replay without interference</button>
+  </div>
+
+  <section class="stage" id="stage" aria-label="Money moving between wallets"></section>
+
+  <section class="result" aria-live="polite">
+    <h2 id="verdict"></h2>
+    <p id="explain"></p>
+    <ol id="log"></ol>
+  </section>
+
+  <section>
+    <h2>Every drill on this contract</h2>
+    <p>Pick a result to watch it again.</p>
+    <div class="matrix" id="matrix"></div>
+  </section>
+
+  <footer>Replay of recorded runs on Stellar testnet with a test asset. No real money and no live network calls.</footer>
+</main>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
