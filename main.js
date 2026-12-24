@@ -318,7 +318,7 @@ function drawControls() {
         return b;
       }),
     );
-  fill("contracts", REPORTS.map((r) => [NAMES[r.scenario] ?? r.scenario, r === report, () => { report = r; start(null); }]));
+  fill("contracts", REPORTS.map((r) => [r.label ?? NAMES[r.scenario] ?? r.scenario, r === report, () => { report = r; start(null); }]));
   fill("control", ["freeze", "clawback"].map((c) => [c === "freeze" ? "Freeze" : "Claw back", c === control, () => { control = c; drawControls(); }]));
   fill("targets", ["contract", ...peopleIn(report)].map((target) => {
     const cell = report.cells.find((c) => c.target === target && c.control === control);
@@ -335,6 +335,7 @@ function start(cell) {
   $("verdict").textContent = cell ? `${control === "freeze" ? "Freezing" : "Clawing back"} ${title(cell.target)}` : "A clean run";
   $("explain").textContent = "";
   $("proof").hidden = true;
+  $("source").textContent = report.label ? "Replay of your own run on Stellar testnet with a test asset." : "Replay of recorded runs on Stellar testnet with a test asset.";
   drawControls();
   paint();
 }
